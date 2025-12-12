@@ -6,6 +6,15 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		1100473E2EEC5489005F706C /* Auth in Frameworks */ = {isa = PBXBuildFile; productRef = 1100473D2EEC5489005F706C /* Auth */; };
+		110047402EEC5489005F706C /* Functions in Frameworks */ = {isa = PBXBuildFile; productRef = 1100473F2EEC5489005F706C /* Functions */; };
+		110047422EEC5489005F706C /* PostgREST in Frameworks */ = {isa = PBXBuildFile; productRef = 110047412EEC5489005F706C /* PostgREST */; };
+		110047442EEC5489005F706C /* Realtime in Frameworks */ = {isa = PBXBuildFile; productRef = 110047432EEC5489005F706C /* Realtime */; };
+		110047462EEC5489005F706C /* Storage in Frameworks */ = {isa = PBXBuildFile; productRef = 110047452EEC5489005F706C /* Storage */; };
+		110047492EEC5499005F706C /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = 110047482EEC5499005F706C /* Supabase */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		110047232EEC49B2005F706C /* bulle!.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "bulle!.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -23,6 +32,12 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				110047422EEC5489005F706C /* PostgREST in Frameworks */,
+				110047402EEC5489005F706C /* Functions in Frameworks */,
+				110047492EEC5499005F706C /* Supabase in Frameworks */,
+				1100473E2EEC5489005F706C /* Auth in Frameworks */,
+				110047462EEC5489005F706C /* Storage in Frameworks */,
+				110047442EEC5489005F706C /* Realtime in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -33,6 +48,7 @@
 			isa = PBXGroup;
 			children = (
 				110047252EEC49B2005F706C /* bulle! */,
+				110047472EEC5499005F706C /* Frameworks */,
 				110047242EEC49B2005F706C /* Products */,
 			);
 			sourceTree = "<group>";
@@ -43,6 +59,13 @@
 				110047232EEC49B2005F706C /* bulle!.app */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		110047472EEC5499005F706C /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			name = Frameworks;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -65,6 +88,12 @@
 			);
 			name = "bulle!";
 			packageProductDependencies = (
+				1100473D2EEC5489005F706C /* Auth */,
+				1100473F2EEC5489005F706C /* Functions */,
+				110047412EEC5489005F706C /* PostgREST */,
+				110047432EEC5489005F706C /* Realtime */,
+				110047452EEC5489005F706C /* Storage */,
+				110047482EEC5499005F706C /* Supabase */,
 			);
 			productName = "bulle!";
 			productReference = 110047232EEC49B2005F706C /* bulle!.app */;
@@ -94,6 +123,9 @@
 			);
 			mainGroup = 1100471A2EEC49B2005F706C;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				1100473C2EEC5489005F706C /* XCRemoteSwiftPackageReference "supabase-swift" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 110047242EEC49B2005F706C /* Products */;
 			projectDirPath = "";
@@ -254,6 +286,7 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "bulle--Info.plist";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
@@ -298,6 +331,7 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "bulle--Info.plist";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
@@ -351,6 +385,50 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		1100473C2EEC5489005F706C /* XCRemoteSwiftPackageReference "supabase-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/supabase/supabase-swift.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.5.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		1100473D2EEC5489005F706C /* Auth */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 1100473C2EEC5489005F706C /* XCRemoteSwiftPackageReference "supabase-swift" */;
+			productName = Auth;
+		};
+		1100473F2EEC5489005F706C /* Functions */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 1100473C2EEC5489005F706C /* XCRemoteSwiftPackageReference "supabase-swift" */;
+			productName = Functions;
+		};
+		110047412EEC5489005F706C /* PostgREST */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 1100473C2EEC5489005F706C /* XCRemoteSwiftPackageReference "supabase-swift" */;
+			productName = PostgREST;
+		};
+		110047432EEC5489005F706C /* Realtime */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 1100473C2EEC5489005F706C /* XCRemoteSwiftPackageReference "supabase-swift" */;
+			productName = Realtime;
+		};
+		110047452EEC5489005F706C /* Storage */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 1100473C2EEC5489005F706C /* XCRemoteSwiftPackageReference "supabase-swift" */;
+			productName = Storage;
+		};
+		110047482EEC5499005F706C /* Supabase */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 1100473C2EEC5489005F706C /* XCRemoteSwiftPackageReference "supabase-swift" */;
+			productName = Supabase;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 1100471B2EEC49B2005F706C /* Project object */;
 }
