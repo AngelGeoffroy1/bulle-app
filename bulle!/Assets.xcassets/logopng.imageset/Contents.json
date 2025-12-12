@@ -1,0 +1,23 @@
+{
+  "images" : [
+    {
+      "filename" : "Mascotte Bulle app 12 déc 2025 (1).png",
+      "idiom" : "universal",
+      "scale" : "1x"
+    },
+    {
+      "filename" : "Mascotte Bulle app 12 déc 2025 (1) 1.png",
+      "idiom" : "universal",
+      "scale" : "2x"
+    },
+    {
+      "filename" : "Mascotte Bulle app 12 déc 2025 (1) 2.png",
+      "idiom" : "universal",
+      "scale" : "3x"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}
