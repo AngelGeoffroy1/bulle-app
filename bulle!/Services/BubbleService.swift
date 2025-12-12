@@ -1,42 +1,78 @@
 import Foundation
+import UIKit
 import Supabase
 
 class BubbleService {
     static let shared = BubbleService()
 
     private let supabase = SupabaseManager.shared.client
+    private let storageService = StorageService.shared
 
     private init() {}
 
     // MARK: - Create Bubble
-    func createBubble(name: String, description: String?) async throws -> Bubble {
+    func createBubble(name: String, description: String?, coverImage: UIImage? = nil) async throws -> Bubble {
         guard let creatorId = await AuthService.shared.currentUserID else {
+            print("❌ Pas d'utilisateur connecté")
             throw NSError(domain: "BubbleService", code: 1, userInfo: [
                 NSLocalizedDescriptionKey: "Vous devez être connecté pour créer une bulle"
             ])
+        }
+
+        print("✅ Utilisateur connecté: \(creatorId)")
+
+        // Upload de la photo de couverture si présente
+        var coverPhotoPath: String? = nil
+        if let coverImage = coverImage {
+            print("📸 Upload de la photo de couverture...")
+            let coverID = UUID()
+            let path = "covers/\(coverID.uuidString).jpg"
+
+            guard let imageData = storageService.compressImage(coverImage, maxSizeMB: 5.0) else {
+                throw NSError(domain: "BubbleService", code: 4, userInfo: [
+                    NSLocalizedDescriptionKey: "Impossible de compresser l'image de couverture"
+                ])
+            }
+
+            coverPhotoPath = try await storageService.uploadImage(
+                imageData,
+                bucket: Constants.Storage.coversBucket,
+                path: path
+            )
+            print("✅ Photo de couverture uploadée: \(coverPhotoPath!)")
         }
 
         struct BubbleInsert: Encodable {
             let name: String
             let description: String?
             let creator_id: UUID
+            let cover_photo_path: String?
         }
 
         let insert = BubbleInsert(
             name: name,
             description: description,
-            creator_id: creatorId
+            creator_id: creatorId,
+            cover_photo_path: coverPhotoPath
         )
 
-        let bubble: Bubble = try await supabase
-            .from("bubbles")
-            .insert(insert)
-            .select()
-            .single()
-            .execute()
-            .value
+        print("📤 Envoi de la bulle: \(name)")
 
-        return bubble
+        do {
+            let bubble: Bubble = try await supabase
+                .from("bubbles")
+                .insert(insert)
+                .select()
+                .single()
+                .execute()
+                .value
+
+            print("✅ Bulle créée avec succès: \(bubble.id)")
+            return bubble
+        } catch {
+            print("❌ Erreur lors de la création de la bulle: \(error)")
+            throw error
+        }
     }
 
     // MARK: - Fetch User Bubbles
@@ -85,6 +121,105 @@ class BubbleService {
             .value
 
         return bubble
+    }
+
+    // MARK: - Update Bubble
+    func updateBubble(id: UUID, name: String, description: String?, coverImage: UIImage? = nil, updateCover: Bool = false) async throws -> Bubble {
+        guard let userId = await AuthService.shared.currentUserID else {
+            throw NSError(domain: "BubbleService", code: 5, userInfo: [
+                NSLocalizedDescriptionKey: "Vous devez être connecté"
+            ])
+        }
+
+        print("✅ Modification de la bulle: \(id)")
+
+        // Upload de la nouvelle photo de couverture si changée
+        var coverPhotoPath: String? = nil
+        if updateCover {
+            if let coverImage = coverImage {
+                print("📸 Upload de la nouvelle photo de couverture...")
+                let coverID = UUID()
+                let path = "covers/\(coverID.uuidString).jpg"
+
+                guard let imageData = storageService.compressImage(coverImage, maxSizeMB: 5.0) else {
+                    throw NSError(domain: "BubbleService", code: 6, userInfo: [
+                        NSLocalizedDescriptionKey: "Impossible de compresser l'image de couverture"
+                    ])
+                }
+
+                coverPhotoPath = try await storageService.uploadImage(
+                    imageData,
+                    bucket: Constants.Storage.coversBucket,
+                    path: path
+                )
+                print("✅ Nouvelle photo de couverture uploadée: \(coverPhotoPath!)")
+            } else {
+                // L'utilisateur a supprimé la photo de couverture
+                coverPhotoPath = nil
+                print("🗑️ Photo de couverture supprimée")
+            }
+        }
+
+        print("📤 Envoi de la modification...")
+
+        do {
+            let bubble: Bubble
+
+            // Utiliser différentes structures selon si on met à jour la cover ou non
+            if updateCover {
+                struct BubbleUpdateWithCover: Encodable {
+                    let name: String
+                    let description: String?
+                    let cover_photo_path: String?
+                }
+
+                let update = BubbleUpdateWithCover(
+                    name: name,
+                    description: description,
+                    cover_photo_path: coverPhotoPath
+                )
+
+                print("🔍 Mise à jour avec modification de la cover")
+
+                bubble = try await supabase
+                    .from("bubbles")
+                    .update(update)
+                    .eq("id", value: id.uuidString)
+                    .eq("creator_id", value: userId.uuidString)
+                    .select()
+                    .single()
+                    .execute()
+                    .value
+            } else {
+                struct BubbleUpdateWithoutCover: Encodable {
+                    let name: String
+                    let description: String?
+                }
+
+                let update = BubbleUpdateWithoutCover(
+                    name: name,
+                    description: description
+                )
+
+                print("🔍 Mise à jour sans modification de la cover")
+
+                bubble = try await supabase
+                    .from("bubbles")
+                    .update(update)
+                    .eq("id", value: id.uuidString)
+                    .eq("creator_id", value: userId.uuidString)
+                    .select()
+                    .single()
+                    .execute()
+                    .value
+            }
+
+            print("✅ Bulle modifiée avec succès: \(bubble.id)")
+            return bubble
+        } catch {
+            print("❌ Erreur lors de la modification de la bulle: \(error)")
+            throw error
+        }
     }
 
     // MARK: - Delete Bubble

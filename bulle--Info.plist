@@ -2,22 +2,22 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>UIAppFonts</key>
-	<array>
-		<string>Font/SpaceGrotesk-Regular.ttf</string>
-		<string>Font/SpaceGrotesk-SemiBold.ttf</string>
-		<string>Font/SpaceGrotesk-Bold.ttf</string>
-	</array>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.bulle.app</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>bulle</string>
 			</array>
-			<key>CFBundleURLName</key>
-			<string>com.bulle.app</string>
 		</dict>
+	</array>
+	<key>UIAppFonts</key>
+	<array>
+		<string>SpaceGrotesk-Regular.ttf</string>
+		<string>SpaceGrotesk-SemiBold.ttf</string>
+		<string>SpaceGrotesk-Bold.ttf</string>
 	</array>
 </dict>
 </plist>

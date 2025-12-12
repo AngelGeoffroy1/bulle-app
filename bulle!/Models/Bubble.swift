@@ -8,6 +8,7 @@ struct Bubble: Identifiable, Codable, Hashable {
     let shareToken: String
     let createdAt: Date
     var isDeleted: Bool
+    let coverPhotoPath: String?
 
     // Propriété calculée pour l'URL de partage
     var shareURL: URL {
@@ -25,5 +26,6 @@ struct Bubble: Identifiable, Codable, Hashable {
         case shareToken = "share_token"
         case createdAt = "created_at"
         case isDeleted = "is_deleted"
+        case coverPhotoPath = "cover_photo_path"
     }
 }

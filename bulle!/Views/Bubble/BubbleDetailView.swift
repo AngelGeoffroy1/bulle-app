@@ -5,6 +5,7 @@ struct BubbleDetailView: View {
     @State private var viewModel: BubbleDetailViewModel
     @State private var showPhotoUpload = false
     @State private var showSettings = false
+    @State private var showEditBubble = false
     @State private var showShareSheet = false
     @Environment(\.dismiss) private var dismiss
 
@@ -47,6 +48,28 @@ struct BubbleDetailView: View {
                                         .clipShape(Capsule())
                                 }
                                 .padding(.top, 4)
+
+                                // Statistiques
+                                HStack(spacing: 16) {
+                                    // Date de création
+                                    HStack(spacing: 4) {
+                                        Image(systemName: "calendar")
+                                            .font(.bubbleCaption)
+                                        Text(bubble.createdAt, style: .date)
+                                            .font(.bubbleCaption)
+                                    }
+                                    .foregroundStyle(Color.bubbleTextSecondary)
+
+                                    // Nombre de photos
+                                    HStack(spacing: 4) {
+                                        Image(systemName: "photo.stack")
+                                            .font(.bubbleCaption)
+                                        Text("\(viewModel.totalPhotoCount) photo\(viewModel.totalPhotoCount > 1 ? "s" : "")")
+                                            .font(.bubbleCaption)
+                                    }
+                                    .foregroundStyle(Color.bubbleTextSecondary)
+                                }
+                                .padding(.top, 8)
                             }
                             .padding()
 
@@ -71,10 +94,9 @@ struct BubbleDetailView: View {
                                 .padding(.vertical, 60)
                             } else {
                                 LazyVGrid(columns: [
-                                    GridItem(.flexible()),
-                                    GridItem(.flexible()),
-                                    GridItem(.flexible())
-                                ], spacing: 2) {
+                                    GridItem(.flexible(), spacing: 8),
+                                    GridItem(.flexible(), spacing: 8)
+                                ], spacing: 8) {
                                     ForEach(viewModel.photos) { photo in
                                         NavigationLink(value: photo) {
                                             PhotoCard(photo: photo)
@@ -84,7 +106,7 @@ struct BubbleDetailView: View {
                                     // Load more
                                     if viewModel.hasMorePhotos {
                                         Color.clear
-                                            .frame(height: 120)
+                                            .frame(height: 200)
                                             .onAppear {
                                                 Task {
                                                     await viewModel.loadMorePhotos()
@@ -92,6 +114,7 @@ struct BubbleDetailView: View {
                                             }
                                     }
                                 }
+                                .padding(.horizontal, 8)
                             }
                         }
                     }
@@ -134,10 +157,18 @@ struct BubbleDetailView: View {
         .toolbar {
             if viewModel.isCreator {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showSettings = true
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
+                    HStack(spacing: 12) {
+                        Button {
+                            showEditBubble = true
+                        } label: {
+                            Image(systemName: "pencil.circle")
+                        }
+
+                        Button {
+                            showSettings = true
+                        } label: {
+                            Image(systemName: "ellipsis.circle")
+                        }
                     }
                 }
             }
@@ -147,6 +178,15 @@ struct BubbleDetailView: View {
         }
         .sheet(isPresented: $showPhotoUpload) {
             PhotoUploadView(bubbleId: bubbleId)
+        }
+        .sheet(isPresented: $showEditBubble) {
+            if let bubble = viewModel.bubble {
+                EditBubbleView(bubble: bubble) { updatedBubble in
+                    Task {
+                        await viewModel.refreshBubbleInfo()
+                    }
+                }
+            }
         }
         .sheet(isPresented: $showSettings) {
             BubbleSettingsView(

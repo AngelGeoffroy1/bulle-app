@@ -7,6 +7,8 @@ struct PhotoUploadView: View {
     @State private var viewModel = PhotoUploadViewModel()
     @State private var uploaderName = UserDefaults.standard.string(forKey: "com.bulle.userName") ?? ""
     @State private var showNamePrompt = false
+    @State private var showImagePicker = false
+    @State private var selectedImages: [UIImage] = []
 
     var body: some View {
         NavigationStack {
@@ -27,6 +29,12 @@ struct PhotoUploadView: View {
                             .foregroundStyle(Color.bubbleTextSecondary)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .onAppear {
+                        // Ouvrir le picker automatiquement au premier affichage
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                            showImagePicker = true
+                        }
+                    }
                 } else {
                     ScrollView {
                         LazyVGrid(columns: [
@@ -70,20 +78,14 @@ struct PhotoUploadView: View {
                 }
 
                 ToolbarItem(placement: .topBarTrailing) {
-                    PhotosPicker(
-                        selection: $viewModel.selectedPhotos,
-                        maxSelectionCount: 20,
-                        matching: .images
-                    ) {
+                    Button {
+                        print("🖱️ Bouton photo appuyé")
+                        showImagePicker = true
+                    } label: {
                         Image(systemName: "photo.on.rectangle.angled")
                             .font(.title3)
                     }
                     .disabled(viewModel.isUploading)
-                    .onChange(of: viewModel.selectedPhotos) { _, _ in
-                        Task {
-                            await viewModel.loadImages()
-                        }
-                    }
                 }
 
                 ToolbarItem(placement: .confirmationAction) {
@@ -114,6 +116,14 @@ struct PhotoUploadView: View {
             } message: {
                 Text("Entrez votre nom pour que les autres sachent qui a ajouté ces photos (optionnel)")
             }
+            .sheet(isPresented: $showImagePicker) {
+                ImagePicker(images: $selectedImages)
+                    .ignoresSafeArea()
+            }
+            .onChange(of: selectedImages) { oldValue, newValue in
+                print("📸 Images reçues du picker: \(newValue.count)")
+                viewModel.loadedImages = newValue
+            }
         }
     }
 
@@ -124,10 +134,9 @@ struct PhotoUploadView: View {
                 uploaderName: uploaderName.isEmpty ? nil : uploaderName
             )
 
-            // Fermer après succès
-            if viewModel.errorMessage == nil {
-                dismiss()
-            }
+            // Fermer après l'upload (succès ou échec)
+            print("🔚 Upload terminé - Fermeture de la vue")
+            dismiss()
         }
     }
 }

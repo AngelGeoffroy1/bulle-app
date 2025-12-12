@@ -46,15 +46,17 @@ class PhotoUploadViewModel {
                     uploaderName: uploaderName
                 )
                 successCount += 1
+                print("✅ Photo \(index + 1)/\(loadedImages.count) uploadée")
             } catch {
                 errorMessage = "Erreur lors de l'upload de certaines photos"
-                print("Error uploading photo \(index): \(error)")
+                print("❌ Error uploading photo \(index): \(error)")
             }
 
             uploadProgress = Double(index + 1) / totalPhotos
         }
 
         isUploading = false
+        print("📊 Upload terminé: \(successCount)/\(loadedImages.count) photos uploadées")
 
         // Reset après un court délai
         try? await Task.sleep(nanoseconds: 500_000_000) // 0.5 secondes

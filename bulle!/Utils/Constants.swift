@@ -11,6 +11,7 @@ enum Constants {
     enum Storage {
         static let photosBucket = "bubble-photos"
         static let thumbnailsBucket = "bubble-thumbnails"
+        static let coversBucket = "bubble-covers"
         static let maxPhotoSizeMB: Double = 2.0
         static let thumbnailMaxDimension: CGFloat = 400
     }

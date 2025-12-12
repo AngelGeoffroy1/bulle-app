@@ -5,7 +5,7 @@ class RealtimeService {
     static let shared = RealtimeService()
 
     private let supabase = SupabaseManager.shared.client
-    private var channels: [String: RealtimeChannel] = [:]
+    private var channels: [String: RealtimeChannelV2] = [:]
 
     private init() {}
 
@@ -21,24 +21,27 @@ class RealtimeService {
 
         let channel = supabase.channel(channelName)
 
-        channel
-            .on("postgres_changes", filter: ChannelFilter(
-                event: "INSERT",
-                schema: "public",
-                table: "photos",
-                filter: "bubble_id=eq.\(bubbleId.uuidString)"
-            )) { message in
-                do {
-                    if let record = message.payload["record"] as? [String: Any] {
-                        let jsonData = try JSONSerialization.data(withJSONObject: record)
-                        let photo = try JSONDecoder().decode(Photo.self, from: jsonData)
-                        onInsert(photo)
-                    }
-                } catch {
-                    print("Error decoding photo: \(error)")
-                }
+        let subscription = channel.onPostgresChange(
+            InsertAction.self,
+            schema: "public",
+            table: "photos",
+            filter: "bubble_id=eq.\(bubbleId.uuidString)"
+        ) { action in
+            do {
+                let jsonData = try JSONSerialization.data(withJSONObject: action.record)
+                let decoder = JSONDecoder()
+                decoder.keyDecodingStrategy = .convertFromSnakeCase
+                decoder.dateDecodingStrategy = .iso8601
+                let photo = try decoder.decode(Photo.self, from: jsonData)
+                onInsert(photo)
+            } catch {
+                print("Error decoding photo: \(error)")
             }
-            .subscribe()
+        }
+
+        Task {
+            await channel.subscribe()
+        }
 
         channels[channelName] = channel
     }
@@ -55,24 +58,27 @@ class RealtimeService {
 
         let channel = supabase.channel(channelName)
 
-        channel
-            .on("postgres_changes", filter: ChannelFilter(
-                event: "INSERT",
-                schema: "public",
-                table: "comments",
-                filter: "photo_id=eq.\(photoId.uuidString)"
-            )) { message in
-                do {
-                    if let record = message.payload["record"] as? [String: Any] {
-                        let jsonData = try JSONSerialization.data(withJSONObject: record)
-                        let comment = try JSONDecoder().decode(Comment.self, from: jsonData)
-                        onInsert(comment)
-                    }
-                } catch {
-                    print("Error decoding comment: \(error)")
-                }
+        let subscription = channel.onPostgresChange(
+            InsertAction.self,
+            schema: "public",
+            table: "comments",
+            filter: "photo_id=eq.\(photoId.uuidString)"
+        ) { action in
+            do {
+                let jsonData = try JSONSerialization.data(withJSONObject: action.record)
+                let decoder = JSONDecoder()
+                decoder.keyDecodingStrategy = .convertFromSnakeCase
+                decoder.dateDecodingStrategy = .iso8601
+                let comment = try decoder.decode(Comment.self, from: jsonData)
+                onInsert(comment)
+            } catch {
+                print("Error decoding comment: \(error)")
             }
-            .subscribe()
+        }
+
+        Task {
+            await channel.subscribe()
+        }
 
         channels[channelName] = channel
     }
@@ -90,41 +96,47 @@ class RealtimeService {
 
         let channel = supabase.channel(channelName)
 
-        // INSERT
-        channel
-            .on("postgres_changes", filter: ChannelFilter(
-                event: "INSERT",
-                schema: "public",
-                table: "reactions",
-                filter: "photo_id=eq.\(photoId.uuidString)"
-            )) { message in
-                do {
-                    if let record = message.payload["record"] as? [String: Any] {
-                        let jsonData = try JSONSerialization.data(withJSONObject: record)
-                        let reaction = try JSONDecoder().decode(Reaction.self, from: jsonData)
-                        onInsert(reaction)
-                    }
-                } catch {
-                    print("Error decoding reaction: \(error)")
-                }
+        // Subscribe to INSERT
+        let insertSubscription = channel.onPostgresChange(
+            InsertAction.self,
+            schema: "public",
+            table: "reactions",
+            filter: "photo_id=eq.\(photoId.uuidString)"
+        ) { action in
+            do {
+                let jsonData = try JSONSerialization.data(withJSONObject: action.record)
+                let decoder = JSONDecoder()
+                decoder.keyDecodingStrategy = .convertFromSnakeCase
+                decoder.dateDecodingStrategy = .iso8601
+                let reaction = try decoder.decode(Reaction.self, from: jsonData)
+                onInsert(reaction)
+            } catch {
+                print("Error decoding reaction: \(error)")
             }
+        }
 
-        // DELETE
-        channel
-            .on("postgres_changes", filter: ChannelFilter(
-                event: "DELETE",
-                schema: "public",
-                table: "reactions",
-                filter: "photo_id=eq.\(photoId.uuidString)"
-            )) { message in
-                if let oldRecord = message.payload["old"] as? [String: Any],
-                   let idString = oldRecord["id"] as? String,
-                   let id = UUID(uuidString: idString) {
-                    onDelete(id)
-                }
+        // Subscribe to DELETE
+        let deleteSubscription = channel.onPostgresChange(
+            DeleteAction.self,
+            schema: "public",
+            table: "reactions",
+            filter: "photo_id=eq.\(photoId.uuidString)"
+        ) { action in
+            do {
+                let jsonData = try JSONSerialization.data(withJSONObject: action.oldRecord)
+                let decoder = JSONDecoder()
+                decoder.keyDecodingStrategy = .convertFromSnakeCase
+                decoder.dateDecodingStrategy = .iso8601
+                let reaction = try decoder.decode(Reaction.self, from: jsonData)
+                onDelete(reaction.id)
+            } catch {
+                print("Error decoding deleted reaction: \(error)")
             }
+        }
 
-        channel.subscribe()
+        Task {
+            await channel.subscribe()
+        }
 
         channels[channelName] = channel
     }
@@ -141,12 +153,12 @@ class RealtimeService {
 
     // MARK: - Unsubscribe All
     func unsubscribeAll() {
-        for (name, channel) in channels {
-            Task {
+        Task {
+            for (_, channel) in channels {
                 await channel.unsubscribe()
             }
+            channels.removeAll()
         }
-        channels.removeAll()
     }
 
     deinit {

@@ -53,18 +53,11 @@ class StorageService {
         bucket: String,
         path: String
     ) async throws -> String {
-        let file = File(
-            name: path,
-            data: data,
-            fileName: path,
-            contentType: "image/jpeg"
-        )
-
         try await supabase.storage
             .from(bucket)
             .upload(
                 path: path,
-                file: file,
+                file: data,
                 options: FileOptions(
                     cacheControl: "3600",
                     contentType: "image/jpeg",
@@ -78,11 +71,11 @@ class StorageService {
     // MARK: - Get Public URL
     func getPublicURL(bucket: String, path: String) async -> URL? {
         do {
-            let urlString = try supabase.storage
+            let url = try supabase.storage
                 .from(bucket)
                 .getPublicURL(path: path)
 
-            return URL(string: urlString)
+            return url
         } catch {
             print("Error getting public URL: \(error)")
             return nil

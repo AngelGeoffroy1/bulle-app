@@ -34,36 +34,37 @@ class AuthService {
     // MARK: - Sign Up
     func signUp(email: String, password: String) async throws -> User {
         do {
+            // Créer le compte dans Supabase Auth
+            // Le trigger PostgreSQL créera automatiquement l'entrée dans la table users
             let response = try await supabase.auth.signUp(
                 email: email,
                 password: password
             )
 
-            guard let session = response.session else {
-                throw AuthError.unknown("Impossible de créer la session")
-            }
+            let userId = response.user.id
 
-            // Créer l'utilisateur dans la table users
-            let user = User(
-                id: session.user.id,
-                email: email,
-                createdAt: Date()
-            )
+            // Attendre un petit peu pour que le trigger s'exécute
+            try await Task.sleep(nanoseconds: 500_000_000) // 0.5 secondes
 
-            // Insérer dans la base de données
-            try await supabase
+            // Récupérer l'utilisateur depuis la base de données
+            let user: User = try await supabase
                 .from("users")
-                .insert(user)
+                .select()
+                .eq("id", value: userId.uuidString)
+                .single()
                 .execute()
+                .value
 
             return user
 
         } catch let error as AuthError {
             throw error
         } catch {
-            if error.localizedDescription.contains("already registered") {
+            if error.localizedDescription.contains("already registered") ||
+               error.localizedDescription.contains("User already registered") {
                 throw AuthError.emailAlreadyInUse
             }
+            print("SignUp error: \(error)")
             throw AuthError.unknown(error.localizedDescription)
         }
     }
@@ -102,9 +103,7 @@ class AuthService {
 
     // MARK: - Current User
     func getCurrentUser() async throws -> User? {
-        guard let session = try await supabase.auth.session else {
-            return nil
-        }
+        let session = try await supabase.auth.session
 
         let user: User = try await supabase
             .from("users")
@@ -120,9 +119,9 @@ class AuthService {
     // MARK: - Auth State Observer
     func observeAuthState(onChange: @escaping (User?) -> Void) {
         Task {
-            for await state in await supabase.auth.authStateChanges {
-                switch state {
-                case .signedIn(let session):
+            for await (event, session) in await supabase.auth.authStateChanges {
+                switch event {
+                case .signedIn:
                     // Récupérer l'utilisateur
                     if let user = try? await getCurrentUser() {
                         onChange(user)
@@ -146,7 +145,7 @@ class AuthService {
     // MARK: - User ID
     var currentUserID: UUID? {
         get async {
-            try? await supabase.auth.session?.user.id
+            try? await supabase.auth.session.user.id
         }
     }
 }

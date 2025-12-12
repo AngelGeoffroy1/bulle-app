@@ -10,6 +10,7 @@ class BubbleDetailViewModel {
     var errorMessage: String?
     var hasMorePhotos: Bool = true
     var isCreator: Bool = false
+    var totalPhotoCount: Int = 0
 
     private let bubbleService = BubbleService.shared
     private let photoService = PhotoService.shared
@@ -28,6 +29,7 @@ class BubbleDetailViewModel {
 
             if let bubble = bubble {
                 isCreator = await bubbleService.isCreator(of: bubble)
+                await loadTotalPhotoCount()
                 await loadPhotos()
                 subscribeToRealtimeUpdates()
             }
@@ -49,6 +51,7 @@ class BubbleDetailViewModel {
 
             if let bubble = bubble {
                 isCreator = await bubbleService.isCreator(of: bubble)
+                await loadTotalPhotoCount()
                 await loadPhotos()
                 subscribeToRealtimeUpdates()
             }
@@ -57,6 +60,18 @@ class BubbleDetailViewModel {
         }
 
         isLoading = false
+    }
+
+    // MARK: - Load Total Photo Count
+    @MainActor
+    func loadTotalPhotoCount() async {
+        guard let bubbleId = bubble?.id else { return }
+
+        do {
+            totalPhotoCount = try await bubbleService.getBubblePhotoCount(bubbleId: bubbleId)
+        } catch {
+            print("❌ Erreur chargement du nombre de photos: \(error)")
+        }
     }
 
     // MARK: - Load Photos
@@ -92,10 +107,49 @@ class BubbleDetailViewModel {
     // MARK: - Refresh
     @MainActor
     func refresh() async {
-        photos.removeAll()
+        print("🔄 Début du refresh")
         currentOffset = 0
         hasMorePhotos = true
-        await loadPhotos()
+
+        // Recharger le nombre total de photos
+        await loadTotalPhotoCount()
+
+        // Charger les nouvelles photos
+        do {
+            guard let bubbleId = bubble?.id else { return }
+
+            let newPhotos = try await photoService.fetchPhotos(
+                bubbleId: bubbleId,
+                limit: Constants.Pagination.photosPerPage,
+                offset: 0
+            )
+
+            // Remplacer toutes les photos par les nouvelles
+            photos = newPhotos
+            currentOffset = newPhotos.count
+            hasMorePhotos = newPhotos.count >= Constants.Pagination.photosPerPage
+
+            print("✅ Refresh terminé - \(newPhotos.count) photos chargées")
+        } catch {
+            print("❌ Erreur lors du refresh: \(error)")
+            errorMessage = "Impossible de charger les photos"
+        }
+    }
+
+    // MARK: - Refresh Bubble Info
+    @MainActor
+    func refreshBubbleInfo() async {
+        guard let bubbleId = bubble?.id else { return }
+
+        print("🔄 Rafraîchissement des informations de la bulle")
+
+        do {
+            bubble = try await bubbleService.fetchBubble(byId: bubbleId)
+            print("✅ Informations de la bulle mises à jour")
+        } catch {
+            print("❌ Erreur lors du rafraîchissement de la bulle: \(error)")
+            errorMessage = "Impossible de rafraîchir les informations"
+        }
     }
 
     // MARK: - Delete Bubble
@@ -133,6 +187,10 @@ class BubbleDetailViewModel {
             Task { @MainActor in
                 // Ajouter la nouvelle photo au début de la liste
                 self?.photos.insert(newPhoto, at: 0)
+                // Incrémenter le compteur
+                if let count = self?.totalPhotoCount {
+                    self?.totalPhotoCount = count + 1
+                }
             }
         }
     }

@@ -17,14 +17,27 @@ class PhotoService {
         uploaderName: String?,
         originalFilename: String? = nil
     ) async throws -> Photo {
+        // Vérifier l'authentification
+        guard let userId = await AuthService.shared.currentUserID else {
+            print("❌ Utilisateur non connecté pour l'upload de photo")
+            throw NSError(domain: "PhotoService", code: 1, userInfo: [
+                NSLocalizedDescriptionKey: "Vous devez être connecté pour ajouter des photos"
+            ])
+        }
+
+        print("✅ Upload photo - Utilisateur: \(userId)")
+        print("📸 Upload photo vers bulle: \(bubbleId)")
+
         // Générer un ID unique pour la photo
         let photoID = UUID()
 
         // Upload l'image et sa thumbnail
+        print("⬆️ Upload de l'image dans le storage...")
         let (photoPath, thumbnailPath) = try await storageService.uploadPhotoWithThumbnail(
             image: image,
             photoID: photoID
         )
+        print("✅ Image uploadée: \(photoPath)")
 
         // Créer l'entrée dans la base de données
         struct PhotoInsert: Encodable {
@@ -45,15 +58,23 @@ class PhotoService {
             uploaded_by_name: uploaderName
         )
 
-        let photo: Photo = try await supabase
-            .from("photos")
-            .insert(insert)
-            .select()
-            .single()
-            .execute()
-            .value
+        print("💾 Insertion dans la base de données...")
+        do {
+            let photo: Photo = try await supabase
+                .from("photos")
+                .insert(insert)
+                .select()
+                .single()
+                .execute()
+                .value
 
-        return photo
+            print("✅ Photo créée avec succès: \(photo.id)")
+            return photo
+        } catch {
+            print("❌ Erreur insertion photo: \(error)")
+            print("❌ Type d'erreur: \(type(of: error))")
+            throw error
+        }
     }
 
     // MARK: - Fetch Photos

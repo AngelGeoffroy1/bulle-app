@@ -13,22 +13,7 @@ class SupabaseManager {
 
         client = SupabaseClient(
             supabaseURL: supabaseURL,
-            supabaseKey: supabaseKey,
-            options: SupabaseClientOptions(
-                db: SupabaseClientOptions.DatabaseOptions(
-                    schema: "public"
-                ),
-                auth: SupabaseClientOptions.AuthOptions(
-                    autoRefreshToken: true,
-                    persistSession: true,
-                    detectSessionInUrl: false
-                ),
-                global: SupabaseClientOptions.GlobalOptions(
-                    headers: [
-                        "X-Client-Info": "bulle-ios/1.0.0"
-                    ]
-                )
-            )
+            supabaseKey: supabaseKey
         )
     }
 }
