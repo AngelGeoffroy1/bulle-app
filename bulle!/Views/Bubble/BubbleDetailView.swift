@@ -7,6 +7,8 @@ struct BubbleDetailView: View {
     @State private var showSettings = false
     @State private var showEditBubble = false
     @State private var showShareSheet = false
+    @State private var coverImage: UIImage?
+    @State private var isLoadingCover = false
     @Environment(\.dismiss) private var dismiss
 
     init(bubbleId: UUID) {
@@ -23,55 +25,103 @@ struct BubbleDetailView: View {
                     // Contenu principal
                     ScrollView {
                         VStack(alignment: .leading, spacing: 16) {
-                            // Header
-                            VStack(alignment: .leading, spacing: 8) {
-                                Text(bubble.name)
-                                    .font(.bubbleTitle)
-                                    .foregroundStyle(Color.bubbleTextPrimary)
-
-                                if let description = bubble.description {
-                                    Text(description)
-                                        .font(.bubbleBody)
-                                        .foregroundStyle(Color.bubbleTextSecondary)
+                            // Header avec cover en arrière-plan
+                            ZStack(alignment: .bottomLeading) {
+                                // Image de couverture
+                                if let coverImage = coverImage {
+                                    Image(uiImage: coverImage)
+                                        .resizable()
+                                        .scaledToFill()
+                                        .frame(height: 280)
+                                        .clipped()
+                                } else if isLoadingCover {
+                                    Rectangle()
+                                        .fill(Color.bubbleAccent.opacity(0.2))
+                                        .frame(height: 280)
+                                        .overlay {
+                                            ProgressView()
+                                        }
+                                } else {
+                                    // Gradient par défaut si pas de cover
+                                    Rectangle()
+                                        .fill(
+                                            LinearGradient(
+                                                colors: [
+                                                    Color.bubbleAccent.opacity(0.6),
+                                                    Color.bubbleAccent.opacity(0.3)
+                                                ],
+                                                startPoint: .topLeading,
+                                                endPoint: .bottomTrailing
+                                            )
+                                        )
+                                        .frame(height: 280)
                                 }
 
-                                // Bouton partager
-                                Button {
-                                    showShareSheet = true
-                                } label: {
-                                    Label("Partager la bulle", systemImage: "square.and.arrow.up")
-                                        .font(.bubbleCallout)
-                                        .foregroundStyle(Color.bubbleAccent)
-                                        .padding(.vertical, 8)
-                                        .padding(.horizontal, 16)
-                                        .background(Color.bubbleAccent.opacity(0.1))
-                                        .clipShape(Capsule())
-                                }
-                                .padding(.top, 4)
+                                // Gradient overlay pour la lisibilité
+                                LinearGradient(
+                                    colors: [
+                                        Color.black.opacity(0.0),
+                                        Color.black.opacity(0.3),
+                                        Color.black.opacity(0.7)
+                                    ],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                                .frame(height: 280)
 
-                                // Statistiques
-                                HStack(spacing: 16) {
-                                    // Date de création
-                                    HStack(spacing: 4) {
-                                        Image(systemName: "calendar")
-                                            .font(.bubbleCaption)
-                                        Text(bubble.createdAt, style: .date)
-                                            .font(.bubbleCaption)
+                                // Contenu du header
+                                VStack(alignment: .leading, spacing: 8) {
+                                    Text(bubble.name)
+                                        .font(.bubbleTitle)
+                                        .foregroundStyle(.white)
+                                        .shadow(color: .black.opacity(0.3), radius: 4, y: 2)
+
+                                    if let description = bubble.description {
+                                        Text(description)
+                                            .font(.bubbleBody)
+                                            .foregroundStyle(.white.opacity(0.9))
+                                            .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
                                     }
-                                    .foregroundStyle(Color.bubbleTextSecondary)
 
-                                    // Nombre de photos
-                                    HStack(spacing: 4) {
-                                        Image(systemName: "photo.stack")
-                                            .font(.bubbleCaption)
-                                        Text("\(viewModel.totalPhotoCount) photo\(viewModel.totalPhotoCount > 1 ? "s" : "")")
-                                            .font(.bubbleCaption)
+                                    // Bouton partager
+                                    Button {
+                                        showShareSheet = true
+                                    } label: {
+                                        Label("Partager la bulle", systemImage: "square.and.arrow.up")
+                                            .font(.bubbleCallout)
+                                            .foregroundStyle(.white)
+                                            .padding(.vertical, 8)
+                                            .padding(.horizontal, 16)
+                                            .background(.white.opacity(0.2))
+                                            .clipShape(Capsule())
                                     }
-                                    .foregroundStyle(Color.bubbleTextSecondary)
+                                    .padding(.top, 4)
+
+                                    // Statistiques
+                                    HStack(spacing: 16) {
+                                        // Date de création
+                                        HStack(spacing: 4) {
+                                            Image(systemName: "calendar")
+                                                .font(.bubbleCaption)
+                                            Text(bubble.createdAt, style: .date)
+                                                .font(.bubbleCaption)
+                                        }
+                                        .foregroundStyle(.white.opacity(0.9))
+
+                                        // Nombre de photos
+                                        HStack(spacing: 4) {
+                                            Image(systemName: "photo.stack")
+                                                .font(.bubbleCaption)
+                                            Text("\(viewModel.totalPhotoCount) photo\(viewModel.totalPhotoCount > 1 ? "s" : "")")
+                                                .font(.bubbleCaption)
+                                        }
+                                        .foregroundStyle(.white.opacity(0.9))
+                                    }
+                                    .padding(.top, 8)
                                 }
-                                .padding(.top, 8)
+                                .padding()
                             }
-                            .padding()
+                            .frame(height: 280)
 
                             Divider()
 
@@ -184,6 +234,7 @@ struct BubbleDetailView: View {
                 EditBubbleView(bubble: bubble) { updatedBubble in
                     Task {
                         await viewModel.refreshBubbleInfo()
+                        await loadCoverImage()
                     }
                 }
             }
@@ -209,9 +260,41 @@ struct BubbleDetailView: View {
         .task {
             await viewModel.loadBubble(bubbleId: bubbleId)
         }
+        .onChange(of: viewModel.bubble) { _, newBubble in
+            if newBubble != nil {
+                Task {
+                    await loadCoverImage()
+                }
+            }
+        }
         .onDisappear {
             viewModel.cleanup()
         }
+    }
+
+    private func loadCoverImage() async {
+        guard let bubble = viewModel.bubble,
+              let coverPhotoPath = bubble.coverPhotoPath else { return }
+
+        isLoadingCover = true
+
+        if let url = await StorageService.shared.getPublicURL(
+            bucket: Constants.Storage.coversBucket,
+            path: coverPhotoPath
+        ) {
+            do {
+                let (data, _) = try await URLSession.shared.data(from: url)
+                if let loadedImage = UIImage(data: data) {
+                    await MainActor.run {
+                        self.coverImage = loadedImage
+                    }
+                }
+            } catch {
+                print("❌ Error loading cover image: \(error)")
+            }
+        }
+
+        isLoadingCover = false
     }
 }
 
