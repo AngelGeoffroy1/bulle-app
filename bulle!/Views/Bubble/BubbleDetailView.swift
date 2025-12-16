@@ -26,50 +26,61 @@ struct BubbleDetailView: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 16) {
                             // Header avec cover en arrière-plan
-                            ZStack(alignment: .bottomLeading) {
-                                // Image de couverture
-                                if let coverImage = coverImage {
-                                    Image(uiImage: coverImage)
-                                        .resizable()
-                                        .scaledToFill()
-                                        .frame(height: 280)
-                                        .clipped()
-                                } else if isLoadingCover {
-                                    Rectangle()
-                                        .fill(Color.bubbleAccent.opacity(0.2))
-                                        .frame(height: 280)
-                                        .overlay {
-                                            ProgressView()
+                            ZStack(alignment: .bottom) {
+                                // Image de couverture qui s'étend sous la safe area
+                                GeometryReader { geometry in
+                                    let minY = geometry.frame(in: .global).minY
+                                    let dynamicHeight = 320 + (minY > 0 ? minY : 0)
+                                    
+                                    ZStack {
+                                        if let coverImage = coverImage {
+                                            Image(uiImage: coverImage)
+                                                .resizable()
+                                                .scaledToFill()
+                                                .frame(width: geometry.size.width, height: dynamicHeight)
+                                                .clipped()
+                                        } else if isLoadingCover {
+                                            Rectangle()
+                                                .fill(Color.bubbleAccent.opacity(0.2))
+                                                .frame(width: geometry.size.width, height: dynamicHeight)
+                                                .overlay {
+                                                    ProgressView()
+                                                }
+                                        } else {
+                                            // Gradient par défaut si pas de cover
+                                            Rectangle()
+                                                .fill(
+                                                    LinearGradient(
+                                                        colors: [
+                                                            Color.bubbleAccent.opacity(0.6),
+                                                            Color.bubbleAccent.opacity(0.3)
+                                                        ],
+                                                        startPoint: .topLeading,
+                                                        endPoint: .bottomTrailing
+                                                    )
+                                                )
+                                                .frame(width: geometry.size.width, height: dynamicHeight)
                                         }
-                                } else {
-                                    // Gradient par défaut si pas de cover
-                                    Rectangle()
-                                        .fill(
-                                            LinearGradient(
-                                                colors: [
-                                                    Color.bubbleAccent.opacity(0.6),
-                                                    Color.bubbleAccent.opacity(0.3)
-                                                ],
-                                                startPoint: .topLeading,
-                                                endPoint: .bottomTrailing
-                                            )
+                                        
+                                        // Gradient overlay pour la lisibilité (à l'intérieur du GeometryReader)
+                                        LinearGradient(
+                                            colors: [
+                                                Color.black.opacity(0.4),
+                                                Color.black.opacity(0.1),
+                                                Color.black.opacity(0.3),
+                                                Color.black.opacity(0.7)
+                                            ],
+                                            startPoint: .top,
+                                            endPoint: .bottom
                                         )
-                                        .frame(height: 280)
+                                        .frame(width: geometry.size.width, height: dynamicHeight)
+                                    }
+                                    .offset(y: minY > 0 ? -minY : 0)
                                 }
+                                .frame(height: 320)
+                                .clipped()
 
-                                // Gradient overlay pour la lisibilité
-                                LinearGradient(
-                                    colors: [
-                                        Color.black.opacity(0.0),
-                                        Color.black.opacity(0.3),
-                                        Color.black.opacity(0.7)
-                                    ],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                )
-                                .frame(height: 280)
-
-                                // Contenu du header
+                                // Contenu du header (en bas)
                                 VStack(alignment: .leading, spacing: 8) {
                                     Text(bubble.name)
                                         .font(.bubbleTitle)
@@ -92,7 +103,8 @@ struct BubbleDetailView: View {
                                             .foregroundStyle(.white)
                                             .padding(.vertical, 8)
                                             .padding(.horizontal, 16)
-                                            .background(.white.opacity(0.2))
+                                            .background(.ultraThinMaterial.opacity(0.6))
+                                            .background(.white.opacity(0.1))
                                             .clipShape(Capsule())
                                     }
                                     .padding(.top, 4)
@@ -119,9 +131,11 @@ struct BubbleDetailView: View {
                                     }
                                     .padding(.top, 8)
                                 }
+                                .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding()
+                                .padding(.bottom, 8)
                             }
-                            .frame(height: 280)
+                            .frame(height: 320)
 
                             Divider()
 
@@ -171,6 +185,7 @@ struct BubbleDetailView: View {
                     .refreshable {
                         await viewModel.refresh()
                     }
+                    .ignoresSafeArea(edges: .top)
 
                     // Bouton FAB pour ajouter des photos
                     Button {
@@ -185,6 +200,62 @@ struct BubbleDetailView: View {
                             .shadow(color: .black.opacity(0.2), radius: 8, y: 4)
                     }
                     .padding(24)
+                    
+                    // Header avec boutons superposés sur l'image
+                    VStack {
+                        HStack {
+                            // Bouton retour
+                            Button {
+                                dismiss()
+                            } label: {
+                                Image(systemName: "chevron.left")
+                                    .font(.body.weight(.semibold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 36, height: 36)
+                                    .background(.ultraThinMaterial.opacity(0.6))
+                                    .background(.black.opacity(0.2))
+                                    .clipShape(Circle())
+                                    .shadow(color: .black.opacity(0.3), radius: 4, y: 2)
+                            }
+                            
+                            Spacer()
+                            
+                            // Boutons d'action (édit et paramètres)
+                            if viewModel.isCreator {
+                                HStack(spacing: 12) {
+                                    Button {
+                                        showEditBubble = true
+                                    } label: {
+                                        Image(systemName: "pencil")
+                                            .font(.body.weight(.semibold))
+                                            .foregroundStyle(.white)
+                                            .frame(width: 36, height: 36)
+                                            .background(.ultraThinMaterial.opacity(0.6))
+                                            .background(.black.opacity(0.2))
+                                            .clipShape(Circle())
+                                            .shadow(color: .black.opacity(0.3), radius: 4, y: 2)
+                                    }
+
+                                    Button {
+                                        showSettings = true
+                                    } label: {
+                                        Image(systemName: "ellipsis")
+                                            .font(.body.weight(.semibold))
+                                            .foregroundStyle(.white)
+                                            .frame(width: 36, height: 36)
+                                            .background(.ultraThinMaterial.opacity(0.6))
+                                            .background(.black.opacity(0.2))
+                                            .clipShape(Circle())
+                                            .shadow(color: .black.opacity(0.3), radius: 4, y: 2)
+                                    }
+                                }
+                            }
+                        }
+                        .padding(.horizontal, 16)
+                        
+                        Spacer()
+                    }
+                    .safeAreaInset(edge: .top) { Color.clear.frame(height: 0) }
                 }
             } else {
                 VStack(spacing: 16) {
@@ -203,26 +274,7 @@ struct BubbleDetailView: View {
                 }
             }
         }
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            if viewModel.isCreator {
-                ToolbarItem(placement: .topBarTrailing) {
-                    HStack(spacing: 12) {
-                        Button {
-                            showEditBubble = true
-                        } label: {
-                            Image(systemName: "pencil.circle")
-                        }
-
-                        Button {
-                            showSettings = true
-                        } label: {
-                            Image(systemName: "ellipsis.circle")
-                        }
-                    }
-                }
-            }
-        }
+        .navigationBarHidden(true)
         .navigationDestination(for: Photo.self) { photo in
             if let index = viewModel.photos.firstIndex(where: { $0.id == photo.id }) {
                 PhotoDetailView(photos: viewModel.photos, initialIndex: index)
