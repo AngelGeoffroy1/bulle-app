@@ -56,8 +56,8 @@ class StorageService {
         try await supabase.storage
             .from(bucket)
             .upload(
-                path: path,
-                file: data,
+                path,
+                data: data,
                 options: FileOptions(
                     cacheControl: "3600",
                     contentType: "image/jpeg",
@@ -114,14 +114,14 @@ class StorageService {
         }
 
         // Upload thumbnail en premier (rapide)
-        try await uploadImage(
+        _ = try await uploadImage(
             thumbnailData,
             bucket: Constants.Storage.thumbnailsBucket,
             path: thumbnailPath
         )
 
         // Upload photo complète
-        try await uploadImage(
+        _ = try await uploadImage(
             photoData,
             bucket: Constants.Storage.photosBucket,
             path: photoPath

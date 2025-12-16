@@ -1,6 +1,6 @@
 import Foundation
 
-struct Comment: Identifiable, Codable, Hashable {
+struct Comment: Identifiable, Codable, Hashable, Sendable {
     let id: UUID
     let photoId: UUID
     let authorName: String

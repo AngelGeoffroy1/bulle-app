@@ -82,7 +82,7 @@ struct PhotoCard: View {
                     await loadReactions()
                 }
             })
-            .presentationDetents([.height(120)])
+            .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
         }
     }
@@ -120,33 +120,108 @@ struct PhotoCard: View {
     }
 }
 
-// Vue pour sélectionner une réaction
+// Vue pour sélectionner une réaction et commenter
 struct ReactionPickerView: View {
     let photo: Photo
     let onReactionAdded: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var reactorName = UserDefaults.standard.string(forKey: "com.bulle.userName") ?? ""
+    @State private var comments: [Comment] = []
+    @State private var newCommentText = ""
+    @State private var isLoadingComments = true
+    @FocusState private var isCommentFieldFocused: Bool
 
     var body: some View {
-        VStack(spacing: 16) {
-            Text("Ajouter une réaction")
-                .font(.bubbleHeadline)
-                .foregroundStyle(Color.bubbleTextPrimary)
+        VStack(spacing: 0) {
+            // Section réactions
+            VStack(spacing: 12) {
+                Text("Ajouter une réaction")
+                    .font(.bubbleHeadline)
+                    .foregroundStyle(Color.bubbleTextPrimary)
 
-            HStack(spacing: 20) {
-                ForEach(ReactionEmoji.allCases, id: \.self) { reactionEmoji in
-                    Button {
-                        Task {
-                            await addReaction(emoji: reactionEmoji.emoji)
+                HStack(spacing: 20) {
+                    ForEach(ReactionEmoji.allCases, id: \.self) { reactionEmoji in
+                        Button {
+                            Task {
+                                await addReaction(emoji: reactionEmoji.emoji)
+                            }
+                        } label: {
+                            Text(reactionEmoji.emoji)
+                                .font(.system(size: 40))
                         }
-                    } label: {
-                        Text(reactionEmoji.emoji)
-                            .font(.system(size: 40))
                     }
                 }
             }
+            .padding()
+
+            Divider()
+                .opacity(0.3)
+
+            // Section commentaires
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Commentaires")
+                    .font(.bubbleHeadline)
+                    .foregroundStyle(Color.bubbleTextPrimary)
+                    .padding(.horizontal)
+                    .padding(.top, 12)
+
+                // Liste des commentaires
+                if isLoadingComments {
+                    ProgressView()
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                } else if comments.isEmpty {
+                    Text("Aucun commentaire pour le moment")
+                        .font(.bubbleBody)
+                        .foregroundStyle(Color.bubbleTextSecondary)
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .padding(.bottom, 8)
+                } else {
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 16) {
+                            ForEach(comments) { comment in
+                                CommentRow(comment: comment)
+                            }
+                        }
+                        .padding(.horizontal)
+                        .padding(.bottom, 8)
+                    }
+                    .frame(maxHeight: .infinity)
+                }
+            }
+
+            Divider()
+                .opacity(0.3)
+
+            // Champ de saisie du commentaire
+            HStack(alignment: .bottom, spacing: 12) {
+                TextField("Écrire un commentaire...", text: $newCommentText, axis: .vertical)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(Color(UIColor.systemBackground).opacity(0.7))
+                    .clipShape(RoundedRectangle(cornerRadius: 24))
+                    .focused($isCommentFieldFocused)
+                    .lineLimit(1...4)
+                    .multilineTextAlignment(.leading)
+
+                Button {
+                    Task {
+                        await addComment()
+                    }
+                } label: {
+                    Image(systemName: "arrow.up.circle.fill")
+                        .font(.title2)
+                        .foregroundStyle(newCommentText.isEmpty ? Color.bubbleTextTertiary : Color.bubbleAccent)
+                }
+                .disabled(newCommentText.isEmpty)
+            }
+            .padding()
         }
-        .padding()
+        .background(Color(UIColor.systemBackground).opacity(0.7))
+        .task {
+            await loadComments()
+        }
     }
 
     private func addReaction(emoji: String) async {
@@ -158,11 +233,86 @@ struct ReactionPickerView: View {
             )
             print("✅ Réaction ajoutée: \(emoji)")
             onReactionAdded()
-            await MainActor.run {
-                dismiss()
-            }
         } catch {
             print("❌ Erreur ajout réaction: \(error)")
+        }
+    }
+
+    private func loadComments() async {
+        isLoadingComments = true
+        do {
+            let fetchedComments = try await CommentService.shared.fetchComments(photoId: photo.id)
+            await MainActor.run {
+                comments = fetchedComments
+                isLoadingComments = false
+            }
+        } catch {
+            print("❌ Erreur chargement commentaires: \(error)")
+            await MainActor.run {
+                isLoadingComments = false
+            }
+        }
+    }
+
+    private func addComment() async {
+        let commentText = newCommentText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !commentText.isEmpty else { return }
+
+        let authorName = reactorName.isEmpty ? "Anonyme" : reactorName
+
+        do {
+            _ = try await CommentService.shared.addComment(
+                photoId: photo.id,
+                authorName: authorName,
+                content: commentText
+            )
+            print("✅ Commentaire ajouté")
+
+            // Recharger les commentaires
+            await loadComments()
+
+            // Effacer le champ
+            await MainActor.run {
+                newCommentText = ""
+                isCommentFieldFocused = false
+            }
+        } catch {
+            print("❌ Erreur ajout commentaire: \(error)")
+        }
+    }
+}
+
+// Vue pour afficher un commentaire
+struct CommentRow: View {
+    let comment: Comment
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            // Avatar avec initiales
+            Circle()
+                .fill(Color.bubbleAccent.opacity(0.2))
+                .frame(width: 40, height: 40)
+                .overlay {
+                    Text(comment.authorInitials)
+                        .font(.bubbleCallout.weight(.semibold))
+                        .foregroundStyle(Color.bubbleAccent)
+                }
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    Text(comment.authorName)
+                        .font(.bubbleCallout.weight(.semibold))
+                        .foregroundStyle(Color.bubbleTextPrimary)
+
+                    Text(comment.relativeTime)
+                        .font(.bubbleCaption)
+                        .foregroundStyle(Color.bubbleTextTertiary)
+                }
+
+                Text(comment.content)
+                    .font(.bubbleBody)
+                    .foregroundStyle(Color.bubbleTextPrimary)
+            }
         }
     }
 }

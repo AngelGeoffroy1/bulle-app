@@ -119,7 +119,7 @@ class AuthService {
     // MARK: - Auth State Observer
     func observeAuthState(onChange: @escaping (User?) -> Void) {
         Task {
-            for await (event, session) in await supabase.auth.authStateChanges {
+            for await (event, _) in supabase.auth.authStateChanges {
                 switch event {
                 case .signedIn:
                     // Récupérer l'utilisateur

@@ -1,6 +1,6 @@
 import Foundation
 
-struct Photo: Identifiable, Codable, Hashable {
+struct Photo: Identifiable, Codable, Hashable, Sendable {
     let id: UUID
     let bubbleId: UUID
     let storagePath: String

@@ -1,6 +1,6 @@
 import Foundation
 
-struct Reaction: Identifiable, Codable, Hashable {
+struct Reaction: Identifiable, Codable, Hashable, Sendable {
     let id: UUID
     let photoId: UUID
     let emoji: String

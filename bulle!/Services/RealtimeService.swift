@@ -21,7 +21,7 @@ class RealtimeService {
 
         let channel = supabase.channel(channelName)
 
-        let subscription = channel.onPostgresChange(
+        _ = channel.onPostgresChange(
             InsertAction.self,
             schema: "public",
             table: "photos",
@@ -29,7 +29,7 @@ class RealtimeService {
         ) { action in
             do {
                 let jsonData = try JSONSerialization.data(withJSONObject: action.record)
-                let decoder = JSONDecoder()
+                nonisolated(unsafe) let decoder = JSONDecoder()
                 decoder.keyDecodingStrategy = .convertFromSnakeCase
                 decoder.dateDecodingStrategy = .iso8601
                 let photo = try decoder.decode(Photo.self, from: jsonData)
@@ -40,7 +40,11 @@ class RealtimeService {
         }
 
         Task {
-            await channel.subscribe()
+            do {
+                try await channel.subscribeWithError()
+            } catch {
+                print("Error subscribing to photos: \(error)")
+            }
         }
 
         channels[channelName] = channel
@@ -58,7 +62,7 @@ class RealtimeService {
 
         let channel = supabase.channel(channelName)
 
-        let subscription = channel.onPostgresChange(
+        _ = channel.onPostgresChange(
             InsertAction.self,
             schema: "public",
             table: "comments",
@@ -66,7 +70,7 @@ class RealtimeService {
         ) { action in
             do {
                 let jsonData = try JSONSerialization.data(withJSONObject: action.record)
-                let decoder = JSONDecoder()
+                nonisolated(unsafe) let decoder = JSONDecoder()
                 decoder.keyDecodingStrategy = .convertFromSnakeCase
                 decoder.dateDecodingStrategy = .iso8601
                 let comment = try decoder.decode(Comment.self, from: jsonData)
@@ -77,7 +81,11 @@ class RealtimeService {
         }
 
         Task {
-            await channel.subscribe()
+            do {
+                try await channel.subscribeWithError()
+            } catch {
+                print("Error subscribing to comments: \(error)")
+            }
         }
 
         channels[channelName] = channel
@@ -97,7 +105,7 @@ class RealtimeService {
         let channel = supabase.channel(channelName)
 
         // Subscribe to INSERT
-        let insertSubscription = channel.onPostgresChange(
+        _ = channel.onPostgresChange(
             InsertAction.self,
             schema: "public",
             table: "reactions",
@@ -105,7 +113,7 @@ class RealtimeService {
         ) { action in
             do {
                 let jsonData = try JSONSerialization.data(withJSONObject: action.record)
-                let decoder = JSONDecoder()
+                nonisolated(unsafe) let decoder = JSONDecoder()
                 decoder.keyDecodingStrategy = .convertFromSnakeCase
                 decoder.dateDecodingStrategy = .iso8601
                 let reaction = try decoder.decode(Reaction.self, from: jsonData)
@@ -116,7 +124,7 @@ class RealtimeService {
         }
 
         // Subscribe to DELETE
-        let deleteSubscription = channel.onPostgresChange(
+        _ = channel.onPostgresChange(
             DeleteAction.self,
             schema: "public",
             table: "reactions",
@@ -124,7 +132,7 @@ class RealtimeService {
         ) { action in
             do {
                 let jsonData = try JSONSerialization.data(withJSONObject: action.oldRecord)
-                let decoder = JSONDecoder()
+                nonisolated(unsafe) let decoder = JSONDecoder()
                 decoder.keyDecodingStrategy = .convertFromSnakeCase
                 decoder.dateDecodingStrategy = .iso8601
                 let reaction = try decoder.decode(Reaction.self, from: jsonData)
@@ -135,7 +143,11 @@ class RealtimeService {
         }
 
         Task {
-            await channel.subscribe()
+            do {
+                try await channel.subscribeWithError()
+            } catch {
+                print("Error subscribing to reactions: \(error)")
+            }
         }
 
         channels[channelName] = channel

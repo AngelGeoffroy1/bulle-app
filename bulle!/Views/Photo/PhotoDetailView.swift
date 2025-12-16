@@ -116,7 +116,13 @@ struct PhotoDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
         .sheet(isPresented: $showComments) {
-            PhotoCommentsView(viewModel: viewModel)
+            ReactionPickerView(photo: photo) {
+                Task {
+                    await viewModel.loadCommentsAndReactions()
+                }
+            }
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
         }
         .task {
             await loadFullImage()
