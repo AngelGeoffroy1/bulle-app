@@ -182,29 +182,29 @@ struct JoinBubbleConfirmationView: View {
     let onJoin: () -> Void
     let onCancel: () -> Void
     
-    @State private var coverImageURL: URL?
+    @State private var coverImage: UIImage?
+    @State private var isLoadingCover = false
     
     var body: some View {
         VStack(spacing: 0) {
             // Header avec image de couverture (style BubbleDetailView)
             ZStack(alignment: .bottomLeading) {
                 // Image de couverture ou placeholder
-                if let url = coverImageURL {
-                    AsyncImage(url: url) { phase in
-                        switch phase {
-                        case .success(let image):
-                            image
-                                .resizable()
-                                .scaledToFill()
-                        case .failure, .empty:
-                            coverPlaceholder
-                        @unknown default:
-                            coverPlaceholder
+                if let coverImage = coverImage {
+                    Image(uiImage: coverImage)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(height: 220)
+                        .frame(maxWidth: .infinity)
+                        .clipped()
+                } else if isLoadingCover {
+                    coverPlaceholder
+                        .frame(height: 220)
+                        .frame(maxWidth: .infinity)
+                        .overlay {
+                            ProgressView()
+                                .tint(.white)
                         }
-                    }
-                    .frame(height: 220)
-                    .frame(maxWidth: .infinity)
-                    .clipped()
                 } else {
                     coverPlaceholder
                         .frame(height: 220)
@@ -318,12 +318,15 @@ struct JoinBubbleConfirmationView: View {
         }
         .background(Color.bubbleBackground)
         .task {
-            // Charger l'URL de la cover de manière asynchrone
+            // Charger l'image de couverture avec le cache
             if let coverPath = bubble.coverPhotoPath {
-                coverImageURL = await StorageService.shared.getPublicURL(
-                    bucket: Constants.Storage.coversBucket,
-                    path: coverPath
-                )
+                isLoadingCover = true
+                if let loadedImage = await ImageCacheService.shared.loadCoverImage(path: coverPath) {
+                    await MainActor.run {
+                        self.coverImage = loadedImage
+                    }
+                }
+                isLoadingCover = false
             }
         }
     }

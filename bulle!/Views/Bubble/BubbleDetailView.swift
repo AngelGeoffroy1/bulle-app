@@ -352,19 +352,10 @@ struct BubbleDetailView: View {
 
         isLoadingCover = true
 
-        if let url = await StorageService.shared.getPublicURL(
-            bucket: Constants.Storage.coversBucket,
-            path: coverPhotoPath
-        ) {
-            do {
-                let (data, _) = try await URLSession.shared.data(from: url)
-                if let loadedImage = UIImage(data: data) {
-                    await MainActor.run {
-                        self.coverImage = loadedImage
-                    }
-                }
-            } catch {
-                print("❌ Error loading cover image: \(error)")
+        // Utiliser le cache d'images
+        if let loadedImage = await ImageCacheService.shared.loadCoverImage(path: coverPhotoPath) {
+            await MainActor.run {
+                self.coverImage = loadedImage
             }
         }
 

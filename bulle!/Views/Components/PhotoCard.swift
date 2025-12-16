@@ -93,26 +93,15 @@ struct PhotoCard: View {
         
         isLoading = true
 
-        // Charger la thumbnail d'abord
-        if let thumbnailPath = photo.thumbnailPath,
-           let url = await PhotoService.shared.getThumbnailURL(thumbnailPath: thumbnailPath) {
-            do {
-                let (data, _) = try await URLSession.shared.data(from: url)
-                
-                // Vérifier à nouveau après l'appel async
-                guard !Task.isCancelled else { return }
-                
-                if let loadedImage = UIImage(data: data) {
-                    await MainActor.run {
-                        self.image = loadedImage
-                    }
+        // Charger la thumbnail avec le cache
+        if let thumbnailPath = photo.thumbnailPath {
+            // Vérifier à nouveau après l'appel async
+            guard !Task.isCancelled else { return }
+            
+            if let loadedImage = await ImageCacheService.shared.loadThumbnail(path: thumbnailPath) {
+                await MainActor.run {
+                    self.image = loadedImage
                 }
-            } catch {
-                // Ignorer les erreurs d'annulation
-                if (error as NSError).code == NSURLErrorCancelled {
-                    return
-                }
-                print("Error loading thumbnail: \(error)")
             }
         }
 
