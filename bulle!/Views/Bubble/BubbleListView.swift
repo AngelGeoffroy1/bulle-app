@@ -40,39 +40,77 @@ struct BubbleListView: View {
                         .padding(.top, 16)
                     }
                 } else {
-                    // Liste des bulles
+                    // Liste des bulles et photos
                     ScrollView {
-                        LazyVGrid(columns: [
-                            GridItem(.flexible()),
-                            GridItem(.flexible())
-                        ], spacing: 16) {
-                            ForEach(viewModel.bubbles) { bubble in
-                                NavigationLink(value: bubble) {
-                                    BubbleCard(bubble: bubble)
+                        VStack(alignment: .leading, spacing: 12) {
+                            // Logo
+                            Image("logopng")
+                                .resizable()
+                                .scaledToFit()
+                                .frame(height: 100)
+                                .padding(.horizontal)
+
+                            // Section des bulles en carrousel
+                            VStack(alignment: .leading, spacing: 12) {
+                                HStack {
+                                    Text("Mes Bulles")
+                                        .font(.bubbleTitle2)
+                                        .foregroundStyle(Color.bubbleTextPrimary)
+
+                                    Spacer()
+
+                                    Button {
+                                        showCreateBubble = true
+                                    } label: {
+                                        Image(systemName: "plus.circle.fill")
+                                            .font(.title2)
+                                            .foregroundStyle(Color.bubbleAccent)
+                                    }
+                                    .buttonStyle(.plain)
                                 }
-                                .buttonStyle(.plain)
+                                .padding(.horizontal)
+
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    LazyHStack(spacing: 16) {
+                                        ForEach(viewModel.bubbles) { bubble in
+                                            NavigationLink(value: bubble) {
+                                                BubbleCard(bubble: bubble)
+                                            }
+                                            .buttonStyle(.plain)
+                                        }
+                                    }
+                                    .padding(.horizontal)
+                                }
+                            }
+
+                            // Section des dernières photos
+                            if !viewModel.recentPhotos.isEmpty {
+                                VStack(alignment: .leading, spacing: 12) {
+                                    Text("Dernières photos")
+                                        .font(.bubbleTitle2)
+                                        .foregroundStyle(Color.bubbleTextPrimary)
+                                        .padding(.horizontal)
+
+                                    ScrollView(.horizontal, showsIndicators: false) {
+                                        LazyHStack(spacing: 12) {
+                                            ForEach(viewModel.recentPhotos) { photo in
+                                                RecentPhotoCard(photo: photo)
+                                            }
+                                        }
+                                        .padding(.horizontal)
+                                    }
+                                }
                             }
                         }
-                        .padding()
+                        .padding(.vertical)
                     }
                     .refreshable {
                         await viewModel.refresh()
                     }
                 }
             }
-            .navigationTitle("Mes Bulles")
-            .navigationBarTitleDisplayMode(.large)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showCreateBubble = true
-                    } label: {
-                        Image(systemName: "plus.circle.fill")
-                            .font(.title2)
-                            .foregroundStyle(Color.bubbleAccent)
-                    }
-                }
-            }
+            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarHidden(true)
             .navigationDestination(for: Bubble.self) { bubble in
                 BubbleDetailView(bubbleId: bubble.id)
             }
