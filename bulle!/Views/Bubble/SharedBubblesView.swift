@@ -33,37 +33,73 @@ struct SharedBubblesView: View {
                         await viewModel.refresh()
                     }
                 } else {
-                    // Liste des bulles partagées
+                    // Liste des bulles et photos en carrousel
                     ScrollView {
-                        LazyVGrid(columns: [
-                            GridItem(.flexible()),
-                            GridItem(.flexible())
-                        ], spacing: 16) {
-                            ForEach(viewModel.bubbles) { bubble in
-                                NavigationLink(value: bubble) {
-                                    BubbleCard(bubble: bubble)
-                                }
-                                .buttonStyle(.plain)
-                                .contextMenu {
-                                    Button(role: .destructive) {
-                                        Task {
-                                            await viewModel.leaveBubble(bubble)
+                        VStack(alignment: .leading, spacing: 12) {
+                            // Logo
+                            Image("logopng")
+                                .resizable()
+                                .scaledToFit()
+                                .frame(height: 100)
+                                .padding(.horizontal)
+
+                            // Section des bulles partagées en carrousel
+                            VStack(alignment: .leading, spacing: 12) {
+                                Text("Bulles partagées")
+                                    .font(.bubbleTitle2)
+                                    .foregroundStyle(Color.bubbleTextPrimary)
+                                    .padding(.horizontal)
+
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    LazyHStack(spacing: 16) {
+                                        ForEach(viewModel.bubbles) { bubble in
+                                            NavigationLink(value: bubble) {
+                                                BubbleCard(bubble: bubble)
+                                            }
+                                            .buttonStyle(.plain)
+                                            .contextMenu {
+                                                Button(role: .destructive) {
+                                                    Task {
+                                                        await viewModel.leaveBubble(bubble)
+                                                    }
+                                                } label: {
+                                                    Label("Quitter", systemImage: "rectangle.portrait.and.arrow.right")
+                                                }
+                                            }
                                         }
-                                    } label: {
-                                        Label("Quitter", systemImage: "rectangle.portrait.and.arrow.right")
+                                    }
+                                    .padding(.horizontal)
+                                }
+                            }
+
+                            // Section des dernières photos
+                            if !viewModel.recentPhotos.isEmpty {
+                                VStack(alignment: .leading, spacing: 12) {
+                                    Text("Dernières photos")
+                                        .font(.bubbleTitle2)
+                                        .foregroundStyle(Color.bubbleTextPrimary)
+                                        .padding(.horizontal)
+
+                                    ScrollView(.horizontal, showsIndicators: false) {
+                                        LazyHStack(spacing: 12) {
+                                            ForEach(viewModel.recentPhotos) { photo in
+                                                RecentPhotoCard(photo: photo)
+                                            }
+                                        }
+                                        .padding(.horizontal)
                                     }
                                 }
                             }
                         }
-                        .padding()
+                        .padding(.vertical)
                     }
                     .refreshable {
                         await viewModel.refresh()
                     }
                 }
             }
-            .navigationTitle("Partagées")
-            .navigationBarTitleDisplayMode(.large)
+            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarHidden(true)
             .navigationDestination(for: Bubble.self) { bubble in
                 BubbleDetailView(bubbleId: bubble.id)
             }
