@@ -38,7 +38,7 @@ struct BubbleCard: View {
                         }
                 }
             }
-            .aspectRatio(1, contentMode: .fit)
+            .frame(height: 180)
             .clipShape(RoundedRectangle(cornerRadius: 12))
 
             // Nom de la bulle
