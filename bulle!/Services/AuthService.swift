@@ -13,7 +13,7 @@ enum AuthError: LocalizedError {
         case .invalidCredentials:
             return "Email ou mot de passe incorrect"
         case .emailAlreadyInUse:
-            return "Cet email est déjà utilisé"
+            return "email déja utilisé"
         case .weakPassword:
             return "Le mot de passe doit contenir au moins 6 caractères"
         case .networkError:
@@ -34,6 +34,26 @@ class AuthService {
     // MARK: - Sign Up
     func signUp(email: String, password: String) async throws -> User {
         do {
+
+            // Vérification préventive de l'email
+            do {
+                let existingUsers: [User] = try await supabase
+                    .from("users")
+                    .select()
+                    .eq("email", value: email)
+                    .execute()
+                    .value
+                
+                if !existingUsers.isEmpty {
+                    throw AuthError.emailAlreadyInUse
+                }
+            } catch let error as AuthError {
+                throw error
+            } catch {
+                // Si erreur (ex: RLS, réseau), on continue vers auth.signUp qui fera sa propre vérification
+                print("Email check warning: \(error)")
+            }
+
             // Créer le compte dans Supabase Auth
             // Le trigger PostgreSQL créera automatiquement l'entrée dans la table users
             let response = try await supabase.auth.signUp(
