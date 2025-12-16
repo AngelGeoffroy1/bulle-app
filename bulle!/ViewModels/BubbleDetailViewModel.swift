@@ -66,10 +66,15 @@ class BubbleDetailViewModel {
     @MainActor
     func loadTotalPhotoCount() async {
         guard let bubbleId = bubble?.id else { return }
+        guard !Task.isCancelled else { return }
 
         do {
             totalPhotoCount = try await bubbleService.getBubblePhotoCount(bubbleId: bubbleId)
         } catch {
+            // Ignorer les erreurs d'annulation
+            if (error as NSError).code == NSURLErrorCancelled {
+                return
+            }
             print("❌ Erreur chargement du nombre de photos: \(error)")
         }
     }
@@ -108,11 +113,12 @@ class BubbleDetailViewModel {
     @MainActor
     func refresh() async {
         print("🔄 Début du refresh")
+        
+        // Vérifier si la tâche a été annulée
+        guard !Task.isCancelled else { return }
+        
         currentOffset = 0
         hasMorePhotos = true
-
-        // Recharger le nombre total de photos
-        await loadTotalPhotoCount()
 
         // Charger les nouvelles photos
         do {
@@ -123,6 +129,9 @@ class BubbleDetailViewModel {
                 limit: Constants.Pagination.photosPerPage,
                 offset: 0
             )
+            
+            // Vérifier si la tâche a été annulée après l'appel async
+            guard !Task.isCancelled else { return }
 
             // Remplacer toutes les photos par les nouvelles
             photos = newPhotos
@@ -130,7 +139,17 @@ class BubbleDetailViewModel {
             hasMorePhotos = newPhotos.count >= Constants.Pagination.photosPerPage
 
             print("✅ Refresh terminé - \(newPhotos.count) photos chargées")
+            
+            // Recharger le nombre total de photos APRÈS avoir chargé les photos
+            // pour éviter les conditions de concurrence
+            await loadTotalPhotoCount()
+            
         } catch {
+            // Ignorer les erreurs d'annulation
+            if (error as NSError).code == NSURLErrorCancelled {
+                print("⚠️ Refresh annulé")
+                return
+            }
             print("❌ Erreur lors du refresh: \(error)")
             errorMessage = "Impossible de charger les photos"
         }

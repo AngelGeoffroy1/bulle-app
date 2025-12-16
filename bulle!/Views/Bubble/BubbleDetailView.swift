@@ -9,6 +9,7 @@ struct BubbleDetailView: View {
     @State private var showShareSheet = false
     @State private var coverImage: UIImage?
     @State private var isLoadingCover = false
+    @State private var shouldRefreshAfterUpload = false
     @Environment(\.dismiss) private var dismiss
 
     init(bubbleId: UUID) {
@@ -183,7 +184,14 @@ struct BubbleDetailView: View {
                         }
                     }
                     .refreshable {
-                        await viewModel.refresh()
+                        // Utiliser une continuation pour attendre la fin du refresh
+                        // sans être annulé par les changements de vue
+                        await withCheckedContinuation { continuation in
+                            Task.detached {
+                                await viewModel.refresh()
+                                continuation.resume()
+                            }
+                        }
                     }
                     .ignoresSafeArea(edges: .top)
 
@@ -282,8 +290,18 @@ struct BubbleDetailView: View {
                 PhotoDetailView(photo: photo)
             }
         }
-        .sheet(isPresented: $showPhotoUpload) {
-            PhotoUploadView(bubbleId: bubbleId)
+        .sheet(isPresented: $showPhotoUpload, onDismiss: {
+            // Refresh après la fermeture complète de la sheet
+            if shouldRefreshAfterUpload {
+                shouldRefreshAfterUpload = false
+                Task.detached {
+                    // Petit délai pour s'assurer que la sheet est bien fermée
+                    try? await Task.sleep(nanoseconds: 500_000_000)
+                    await viewModel.refresh()
+                }
+            }
+        }) {
+            PhotoUploadView(bubbleId: bubbleId, shouldRefreshOnDismiss: $shouldRefreshAfterUpload)
         }
         .sheet(isPresented: $showEditBubble) {
             if let bubble = viewModel.bubble {

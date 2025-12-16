@@ -3,6 +3,7 @@ import PhotosUI
 
 struct PhotoUploadView: View {
     let bubbleId: UUID
+    @Binding var shouldRefreshOnDismiss: Bool
     @Environment(\.dismiss) private var dismiss
     @State private var viewModel = PhotoUploadViewModel()
     @State private var uploaderName = UserDefaults.standard.string(forKey: "com.bulle.userName") ?? ""
@@ -134,6 +135,11 @@ struct PhotoUploadView: View {
                 uploaderName: uploaderName.isEmpty ? nil : uploaderName
             )
 
+            // Marquer qu'un refresh est nécessaire si des photos ont été uploadées
+            if viewModel.successCount > 0 {
+                shouldRefreshOnDismiss = true
+            }
+
             // Fermer après l'upload (succès ou échec)
             print("🔚 Upload terminé - Fermeture de la vue")
             dismiss()
@@ -142,5 +148,5 @@ struct PhotoUploadView: View {
 }
 
 #Preview {
-    PhotoUploadView(bubbleId: UUID())
+    PhotoUploadView(bubbleId: UUID(), shouldRefreshOnDismiss: .constant(false))
 }

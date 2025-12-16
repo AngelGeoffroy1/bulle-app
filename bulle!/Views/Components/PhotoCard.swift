@@ -72,7 +72,7 @@ struct PhotoCard: View {
             }
         }
         .aspectRatio(3/4, contentMode: .fit)
-        .task {
+        .task(id: photo.id) {
             await loadImage()
             await loadReactions()
         }
@@ -88,6 +88,9 @@ struct PhotoCard: View {
     }
 
     private func loadImage() async {
+        // Vérifier si la tâche a été annulée
+        guard !Task.isCancelled else { return }
+        
         isLoading = true
 
         // Charger la thumbnail d'abord
@@ -95,12 +98,20 @@ struct PhotoCard: View {
            let url = await PhotoService.shared.getThumbnailURL(thumbnailPath: thumbnailPath) {
             do {
                 let (data, _) = try await URLSession.shared.data(from: url)
+                
+                // Vérifier à nouveau après l'appel async
+                guard !Task.isCancelled else { return }
+                
                 if let loadedImage = UIImage(data: data) {
                     await MainActor.run {
                         self.image = loadedImage
                     }
                 }
             } catch {
+                // Ignorer les erreurs d'annulation
+                if (error as NSError).code == NSURLErrorCancelled {
+                    return
+                }
                 print("Error loading thumbnail: \(error)")
             }
         }
@@ -109,12 +120,23 @@ struct PhotoCard: View {
     }
 
     private func loadReactions() async {
+        // Vérifier si la tâche a été annulée
+        guard !Task.isCancelled else { return }
+        
         do {
             let fetchedReactions = try await ReactionService.shared.fetchReactions(photoId: photo.id)
+            
+            // Vérifier à nouveau après l'appel async
+            guard !Task.isCancelled else { return }
+            
             await MainActor.run {
                 reactions = fetchedReactions
             }
         } catch {
+            // Ignorer les erreurs d'annulation
+            if (error as NSError).code == NSURLErrorCancelled {
+                return
+            }
             print("❌ Erreur chargement réactions: \(error)")
         }
     }
