@@ -9,7 +9,7 @@ struct RootView: View {
     var body: some View {
         Group {
             if authViewModel.isAuthenticated {
-                BubbleListView()
+                MainTabView()
                     .environment(authViewModel)
             } else {
                 SignInView()

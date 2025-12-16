@@ -1,0 +1,71 @@
+import SwiftUI
+
+struct SharedBubblesView: View {
+    @Environment(AuthViewModel.self) private var authViewModel
+    @State private var viewModel = SharedBubblesViewModel()
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                if viewModel.isLoading && viewModel.bubbles.isEmpty {
+                    ProgressView()
+                } else if viewModel.bubbles.isEmpty {
+                    // Empty state
+                    VStack(spacing: 16) {
+                        Image(systemName: "person.2.slash")
+                            .font(.system(size: 60))
+                            .foregroundStyle(Color.bubbleTextTertiary)
+
+                        Text("Aucune bulle partagée")
+                            .font(.bubbleTitle2)
+                            .foregroundStyle(Color.bubbleTextPrimary)
+
+                        Text("Rejoignez une bulle via un lien de partage pour la voir apparaître ici")
+                            .font(.bubbleBody)
+                            .foregroundStyle(Color.bubbleTextSecondary)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 48)
+                    }
+                } else {
+                    // Liste des bulles partagées
+                    ScrollView {
+                        LazyVGrid(columns: [
+                            GridItem(.flexible()),
+                            GridItem(.flexible())
+                        ], spacing: 16) {
+                            ForEach(viewModel.bubbles) { bubble in
+                                NavigationLink(value: bubble) {
+                                    BubbleCard(bubble: bubble)
+                                }
+                                .buttonStyle(.plain)
+                                .contextMenu {
+                                    Button(role: .destructive) {
+                                        Task {
+                                            await viewModel.leaveBubble(bubble)
+                                        }
+                                    } label: {
+                                        Label("Quitter", systemImage: "rectangle.portrait.and.arrow.right")
+                                    }
+                                }
+                            }
+                        }
+                        .padding()
+                    }
+                    .refreshable {
+                        await viewModel.refresh()
+                    }
+                }
+            }
+            .navigationTitle("Partagées")
+            .navigationBarTitleDisplayMode(.large)
+            .navigationDestination(for: Bubble.self) { bubble in
+                BubbleDetailView(bubbleId: bubble.id)
+            }
+        }
+    }
+}
+
+#Preview {
+    SharedBubblesView()
+        .environment(AuthViewModel())
+}

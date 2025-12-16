@@ -268,4 +268,102 @@ class BubbleService {
         }
         return bubble.creatorId == userId
     }
+
+    // MARK: - Shared Bubbles (Membership)
+
+    /// Fetch bubbles where the user is a member (not the creator)
+    func fetchSharedBubbles() async throws -> [Bubble] {
+        guard let userId = await AuthService.shared.currentUserID else {
+            throw NSError(domain: "BubbleService", code: 7, userInfo: [
+                NSLocalizedDescriptionKey: "Vous devez être connecté"
+            ])
+        }
+
+        // First get the bubble IDs the user is a member of
+        let memberships: [BubbleMember] = try await supabase
+            .from("bubble_members")
+            .select()
+            .eq("user_id", value: userId.uuidString)
+            .execute()
+            .value
+
+        guard !memberships.isEmpty else {
+            return []
+        }
+
+        // Then fetch those bubbles
+        let bubbleIds = memberships.map { $0.bubbleId.uuidString }
+        let bubbles: [Bubble] = try await supabase
+            .from("bubbles")
+            .select()
+            .in("id", values: bubbleIds)
+            .eq("is_deleted", value: false)
+            .order("created_at", ascending: false)
+            .execute()
+            .value
+
+        return bubbles
+    }
+
+    /// Join a bubble as a member
+    func joinBubble(bubbleId: UUID) async throws {
+        guard let userId = await AuthService.shared.currentUserID else {
+            throw NSError(domain: "BubbleService", code: 8, userInfo: [
+                NSLocalizedDescriptionKey: "Vous devez être connecté"
+            ])
+        }
+
+        struct MemberInsert: Encodable {
+            let bubble_id: UUID
+            let user_id: UUID
+        }
+
+        let insert = MemberInsert(bubble_id: bubbleId, user_id: userId)
+
+        try await supabase
+            .from("bubble_members")
+            .insert(insert)
+            .execute()
+
+        print("✅ Rejoint la bulle: \(bubbleId)")
+    }
+
+    /// Leave a bubble (remove membership)
+    func leaveBubble(bubbleId: UUID) async throws {
+        guard let userId = await AuthService.shared.currentUserID else {
+            throw NSError(domain: "BubbleService", code: 9, userInfo: [
+                NSLocalizedDescriptionKey: "Vous devez être connecté"
+            ])
+        }
+
+        try await supabase
+            .from("bubble_members")
+            .delete()
+            .eq("bubble_id", value: bubbleId.uuidString)
+            .eq("user_id", value: userId.uuidString)
+            .execute()
+
+        print("✅ Quitté la bulle: \(bubbleId)")
+    }
+
+    /// Check if user is a member of a bubble
+    func isMember(of bubble: Bubble) async -> Bool {
+        guard let userId = await AuthService.shared.currentUserID else {
+            return false
+        }
+
+        do {
+            let members: [BubbleMember] = try await supabase
+                .from("bubble_members")
+                .select()
+                .eq("bubble_id", value: bubble.id.uuidString)
+                .eq("user_id", value: userId.uuidString)
+                .execute()
+                .value
+
+            return !members.isEmpty
+        } catch {
+            return false
+        }
+    }
 }
