@@ -36,12 +36,18 @@ struct SharedBubblesView: View {
                     // Liste des bulles et photos en carrousel
                     ScrollView {
                         VStack(alignment: .leading, spacing: 12) {
-                            // Logo
-                            Image("logopng")
-                                .resizable()
-                                .scaledToFit()
-                                .frame(height: 100)
-                                .padding(.horizontal)
+                            // Logo + Typewriter
+                            HStack(alignment: .bottom, spacing: 12) {
+                                Image("logopng")
+                                    .resizable()
+                                    .scaledToFit()
+                                    .frame(height: 70)
+                                
+                                TypewriterText(words: ["Souvenirs", "Moments", "Partages", "Émotions"])
+                                
+                                Spacer()
+                            }
+                            .padding(.horizontal)
 
                             // Section des bulles partagées en carrousel
                             VStack(alignment: .leading, spacing: 12) {
@@ -72,10 +78,11 @@ struct SharedBubblesView: View {
                                 }
                             }
 
-                            // Section des dernières photos
+                            // Section des derniers partages
                             if !viewModel.recentPhotos.isEmpty {
                                 VStack(alignment: .leading, spacing: 12) {
-                                    Text("Dernières photos")
+                                    Text("Derniers partages")
+
                                         .font(.bubbleTitle2)
                                         .foregroundStyle(Color.bubbleTextPrimary)
                                         .padding(.horizontal)

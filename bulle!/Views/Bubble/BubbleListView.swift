@@ -43,12 +43,18 @@ struct BubbleListView: View {
                     // Liste des bulles et photos
                     ScrollView {
                         VStack(alignment: .leading, spacing: 12) {
-                            // Logo
-                            Image("logopng")
-                                .resizable()
-                                .scaledToFit()
-                                .frame(height: 100)
-                                .padding(.horizontal)
+                            // Logo + Typewriter
+                            HStack(alignment: .bottom, spacing: 12) {
+                                Image("logopng")
+                                    .resizable()
+                                    .scaledToFit()
+                                    .frame(height: 70)
+                                
+                                TypewriterText(words: ["Souvenirs", "Moments", "Partages", "Émotions"])
+                                
+                                Spacer()
+                            }
+                            .padding(.horizontal)
 
                             // Section des bulles en carrousel
                             VStack(alignment: .leading, spacing: 12) {
