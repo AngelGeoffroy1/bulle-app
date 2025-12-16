@@ -156,6 +156,9 @@ struct RootView: View {
                     deepLinkedBubbleId = bubble.id
                     pendingBubbleToJoin = nil
                     
+                    // Notifier que la bulle a été rejointe (pour rafraîchir SharedBubblesView)
+                    SharedBubblesViewModel.notifyBubbleJoined()
+                    
                     // Petit délai pour la transition
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
                         showDeepLinkedBubble = true

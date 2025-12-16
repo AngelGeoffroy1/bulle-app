@@ -11,20 +11,26 @@ struct SharedBubblesView: View {
                     ProgressView()
                 } else if viewModel.bubbles.isEmpty {
                     // Empty state
-                    VStack(spacing: 16) {
-                        Image(systemName: "person.2.slash")
-                            .font(.system(size: 60))
-                            .foregroundStyle(Color.bubbleTextTertiary)
+                    ScrollView {
+                        VStack(spacing: 16) {
+                            Image(systemName: "person.2.slash")
+                                .font(.system(size: 60))
+                                .foregroundStyle(Color.bubbleTextTertiary)
 
-                        Text("Aucune bulle partagée")
-                            .font(.bubbleTitle2)
-                            .foregroundStyle(Color.bubbleTextPrimary)
+                            Text("Aucune bulle partagée")
+                                .font(.bubbleTitle2)
+                                .foregroundStyle(Color.bubbleTextPrimary)
 
-                        Text("Rejoignez une bulle via un lien de partage pour la voir apparaître ici")
-                            .font(.bubbleBody)
-                            .foregroundStyle(Color.bubbleTextSecondary)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 48)
+                            Text("Rejoignez une bulle via un lien de partage pour la voir apparaître ici")
+                                .font(.bubbleBody)
+                                .foregroundStyle(Color.bubbleTextSecondary)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 48)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 400)
+                    }
+                    .refreshable {
+                        await viewModel.refresh()
                     }
                 } else {
                     // Liste des bulles partagées
@@ -60,6 +66,12 @@ struct SharedBubblesView: View {
             .navigationBarTitleDisplayMode(.large)
             .navigationDestination(for: Bubble.self) { bubble in
                 BubbleDetailView(bubbleId: bubble.id)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .bubbleJoined)) { _ in
+                // Rafraîchir la liste quand une bulle est rejointe
+                Task {
+                    await viewModel.refresh()
+                }
             }
         }
     }

@@ -1,6 +1,11 @@
 import Foundation
 import SwiftUI
 
+// Notification pour signaler qu'une bulle a été rejointe
+extension Notification.Name {
+    static let bubbleJoined = Notification.Name("bubbleJoined")
+}
+
 @Observable
 class SharedBubblesViewModel {
     var bubbles: [Bubble] = []
@@ -51,5 +56,10 @@ class SharedBubblesViewModel {
     // MARK: - Clear Error
     func clearError() {
         errorMessage = nil
+    }
+    
+    // MARK: - Notify Bubble Joined
+    static func notifyBubbleJoined() {
+        NotificationCenter.default.post(name: .bubbleJoined, object: nil)
     }
 }
