@@ -4,6 +4,8 @@ struct SignUpView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AuthViewModel.self) private var authViewModel
 
+    @State private var firstName = ""
+    @State private var lastName = ""
     @State private var email = ""
     @State private var password = ""
     @State private var confirmPassword = ""
@@ -34,6 +36,25 @@ struct SignUpView: View {
 
                 // Formulaire
                 VStack(spacing: 16) {
+                    // Prénom et Nom
+                    HStack(spacing: 12) {
+                        TextField("Prénom", text: $firstName)
+                            .textContentType(.givenName)
+                            .autocorrectionDisabled()
+                            .padding()
+                            .background(Color.bubbleCardBackground)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .font(.bubbleBody)
+
+                        TextField("Nom", text: $lastName)
+                            .textContentType(.familyName)
+                            .autocorrectionDisabled()
+                            .padding()
+                            .background(Color.bubbleCardBackground)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .font(.bubbleBody)
+                    }
+
                     // Email
                     TextField("Email", text: $email)
                         .textContentType(.emailAddress)
@@ -76,6 +97,8 @@ struct SignUpView: View {
                 Button {
                     Task {
                         await authViewModel.signUp(
+                            firstName: firstName,
+                            lastName: lastName,
                             email: email,
                             password: password,
                             confirmPassword: confirmPassword
@@ -100,7 +123,7 @@ struct SignUpView: View {
                     .foregroundStyle(.white)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
-                .disabled(authViewModel.isLoading || email.isEmpty || password.isEmpty || confirmPassword.isEmpty)
+                .disabled(authViewModel.isLoading || firstName.isEmpty || lastName.isEmpty || email.isEmpty || password.isEmpty || confirmPassword.isEmpty)
                 .padding(.horizontal, 32)
                 .padding(.top, 8)
 

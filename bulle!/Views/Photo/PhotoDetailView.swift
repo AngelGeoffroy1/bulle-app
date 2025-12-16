@@ -71,8 +71,9 @@ struct PhotoDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
         .sheet(isPresented: $showReactions) {
-            ReactionPickerView(photo: currentPhoto) {
-                // Callback on reaction added
+            ReactionPickerView(photo: currentPhoto) { _ in
+                // Fermer automatiquement la sheet après l'ajout
+                showReactions = false
             }
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)

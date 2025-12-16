@@ -28,6 +28,17 @@ class PhotoService {
         print("✅ Upload photo - Utilisateur: \(userId)")
         print("📸 Upload photo vers bulle: \(bubbleId)")
 
+        // Récupérer le prénom de l'utilisateur depuis la base de données
+        let userFirstName: String?
+        do {
+            let currentUser = try await AuthService.shared.getCurrentUser()
+            userFirstName = currentUser?.firstName
+            print("✅ Prénom de l'utilisateur récupéré: \(userFirstName ?? "aucun")")
+        } catch {
+            print("⚠️ Erreur récupération du prénom utilisateur: \(error)")
+            userFirstName = uploaderName // Fallback sur le paramètre
+        }
+
         // Générer un ID unique pour la photo
         let photoID = UUID()
 
@@ -55,7 +66,7 @@ class PhotoService {
             storage_path: photoPath,
             thumbnail_path: thumbnailPath,
             original_filename: originalFilename,
-            uploaded_by_name: uploaderName
+            uploaded_by_name: userFirstName
         )
 
         print("💾 Insertion dans la base de données...")

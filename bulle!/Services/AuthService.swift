@@ -32,7 +32,7 @@ class AuthService {
     private init() {}
 
     // MARK: - Sign Up
-    func signUp(email: String, password: String) async throws -> User {
+    func signUp(firstName: String, lastName: String, email: String, password: String) async throws -> User {
         do {
 
             // Vérification préventive de l'email
@@ -43,7 +43,7 @@ class AuthService {
                     .eq("email", value: email)
                     .execute()
                     .value
-                
+
                 if !existingUsers.isEmpty {
                     throw AuthError.emailAlreadyInUse
                 }
@@ -65,6 +65,16 @@ class AuthService {
 
             // Attendre un petit peu pour que le trigger s'exécute
             try await Task.sleep(nanoseconds: 500_000_000) // 0.5 secondes
+
+            // Mettre à jour l'utilisateur avec firstName et lastName
+            try await supabase
+                .from("users")
+                .update([
+                    "first_name": firstName,
+                    "last_name": lastName
+                ])
+                .eq("id", value: userId.uuidString)
+                .execute()
 
             // Récupérer l'utilisateur depuis la base de données
             let user: User = try await supabase

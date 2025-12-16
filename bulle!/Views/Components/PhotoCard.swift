@@ -7,6 +7,8 @@ struct PhotoCard: View {
     @State private var reactions: [Reaction] = []
     @State private var showReactionPicker = false
     @State private var reactorName = UserDefaults.standard.string(forKey: "com.bulle.userName") ?? ""
+    @State private var reactionAnimationScale: CGFloat = 1.0
+    @State private var showReactionEmoji: String? = nil
 
     var reactionCounts: [String: Int] {
         ReactionService.shared.groupReactions(reactions)
@@ -19,7 +21,7 @@ struct PhotoCard: View {
     var body: some View {
         // Image avec réactions en overlay
         GeometryReader { geometry in
-            ZStack(alignment: .bottomLeading) {
+            ZStack {
                 // Image
                 Group {
                     if let image = image {
@@ -47,23 +49,55 @@ struct PhotoCard: View {
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 12))
 
+                // Label auteur en haut à gauche
+                if let authorName = photo.uploadedByName, !authorName.isEmpty {
+                    VStack {
+                        HStack {
+                            Text(authorName)
+                                .font(.spaceGrotesk(10))
+                                .foregroundStyle(.white.opacity(0.6))
+                                .padding(8)
+
+                            Spacer()
+                        }
+                        Spacer()
+                    }
+                }
+
                 // Réactions en overlay en bas
                 if totalReactions > 0 {
-                    HStack(spacing: 4) {
-                        ForEach(Array(reactionCounts.keys.prefix(3)), id: \.self) { emoji in
-                            Text(emoji)
-                                .font(.caption)
-                        }
+                    VStack {
+                        Spacer()
+                        HStack {
+                            HStack(spacing: 4) {
+                                ForEach(Array(reactionCounts.keys.prefix(3)), id: \.self) { emoji in
+                                    Text(emoji)
+                                        .font(.caption)
+                                }
 
-                        Text("\(totalReactions)")
-                            .font(.bubbleCaption)
-                            .foregroundStyle(.white)
+                                Text("\(totalReactions)")
+                                    .font(.bubbleCaption)
+                                    .foregroundStyle(.white)
+                            }
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(.black.opacity(0.6))
+                            .clipShape(Capsule())
+                            .padding(8)
+
+                            Spacer()
+                        }
                     }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(.black.opacity(0.6))
-                    .clipShape(Capsule())
-                    .padding(8)
+                }
+                
+                // Animation emoji flottant lors d'ajout de réaction
+                if let emoji = showReactionEmoji {
+                    Text(emoji)
+                        .font(.system(size: 60))
+                        .transition(.asymmetric(
+                            insertion: .scale(scale: 0.5).combined(with: .opacity),
+                            removal: .scale(scale: 1.5).combined(with: .opacity)
+                        ))
                 }
             }
             .onLongPressGesture(minimumDuration: 0.5) {
@@ -71,13 +105,45 @@ struct PhotoCard: View {
                 showReactionPicker = true
             }
         }
+        .scaleEffect(reactionAnimationScale)
         .aspectRatio(3/4, contentMode: .fit)
         .task(id: photo.id) {
             await loadImage()
             await loadReactions()
         }
         .sheet(isPresented: $showReactionPicker) {
-            ReactionPickerView(photo: photo, onReactionAdded: {
+            ReactionPickerView(photo: photo, onReactionAdded: { emoji in
+                // Fermer la sheet
+                showReactionPicker = false
+                
+                // Déclencher l'animation après la fermeture
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                    // Afficher l'emoji flottant
+                    withAnimation(.spring(response: 0.4, dampingFraction: 0.6)) {
+                        showReactionEmoji = emoji
+                    }
+                    
+                    // Animation de pulse
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) {
+                        reactionAnimationScale = 1.1
+                    }
+                    
+                    // Retour à la normale
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) {
+                            reactionAnimationScale = 1.0
+                        }
+                    }
+                    
+                    // Cacher l'emoji flottant
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                        withAnimation(.easeOut(duration: 0.3)) {
+                            showReactionEmoji = nil
+                        }
+                    }
+                }
+                
+                // Recharger les réactions
                 Task {
                     await loadReactions()
                 }
@@ -131,10 +197,9 @@ struct PhotoCard: View {
     }
 }
 
-// Vue pour sélectionner une réaction et commenter
 struct ReactionPickerView: View {
     let photo: Photo
-    let onReactionAdded: () -> Void
+    let onReactionAdded: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var reactorName = UserDefaults.standard.string(forKey: "com.bulle.userName") ?? ""
     @State private var comments: [Comment] = []
@@ -179,15 +244,18 @@ struct ReactionPickerView: View {
                 // Liste des commentaires
                 if isLoadingComments {
                     ProgressView()
-                        .frame(maxWidth: .infinity)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .padding()
                 } else if comments.isEmpty {
-                    Text("Aucun commentaire pour le moment")
-                        .font(.bubbleBody)
-                        .foregroundStyle(Color.bubbleTextSecondary)
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                        .padding(.bottom, 8)
+                    VStack {
+                        Spacer()
+                        Text("Aucun commentaire pour le moment")
+                            .font(.bubbleBody)
+                            .foregroundStyle(Color.bubbleTextSecondary)
+                            .frame(maxWidth: .infinity)
+                        Spacer()
+                    }
+                    .frame(maxHeight: .infinity)
                 } else {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 16) {
@@ -210,7 +278,7 @@ struct ReactionPickerView: View {
                 TextField("Écrire un commentaire...", text: $newCommentText, axis: .vertical)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
-                    .background(Color(UIColor.systemBackground).opacity(0.7))
+                    .background(.ultraThinMaterial)
                     .clipShape(RoundedRectangle(cornerRadius: 24))
                     .focused($isCommentFieldFocused)
                     .lineLimit(1...4)
@@ -229,7 +297,7 @@ struct ReactionPickerView: View {
             }
             .padding()
         }
-        .background(Color(UIColor.systemBackground).opacity(0.7))
+        .background(.ultraThinMaterial)
         .task {
             await loadComments()
         }
@@ -243,7 +311,7 @@ struct ReactionPickerView: View {
                 reactorName: reactorName.isEmpty ? nil : reactorName
             )
             print("✅ Réaction ajoutée: \(emoji)")
-            onReactionAdded()
+            onReactionAdded(emoji)
         } catch {
             print("❌ Erreur ajout réaction: \(error)")
         }

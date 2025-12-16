@@ -53,8 +53,8 @@ class AuthViewModel {
 
     // MARK: - Sign Up
     @MainActor
-    func signUp(email: String, password: String, confirmPassword: String) async {
-        guard !email.isEmpty, !password.isEmpty, !confirmPassword.isEmpty else {
+    func signUp(firstName: String, lastName: String, email: String, password: String, confirmPassword: String) async {
+        guard !firstName.isEmpty, !lastName.isEmpty, !email.isEmpty, !password.isEmpty, !confirmPassword.isEmpty else {
             errorMessage = "Veuillez remplir tous les champs"
             return
         }
@@ -78,7 +78,7 @@ class AuthViewModel {
         errorMessage = nil
 
         do {
-            currentUser = try await authService.signUp(email: email, password: password)
+            currentUser = try await authService.signUp(firstName: firstName, lastName: lastName, email: email, password: password)
             isAuthenticated = true
         } catch {
             errorMessage = error.localizedDescription

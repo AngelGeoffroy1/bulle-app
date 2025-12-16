@@ -23,7 +23,7 @@ struct ProfileView: View {
                         }
 
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(viewModel.user?.email ?? "Chargement...")
+                            Text("\(viewModel.user?.firstName ?? "") \(viewModel.user?.lastName ?? "")")
                                 .font(.bubbleHeadline)
                                 .foregroundStyle(Color.bubbleTextPrimary)
 
@@ -35,8 +35,24 @@ struct ProfileView: View {
                     .padding(.vertical, 8)
                 }
 
-                // Section Statistiques (placeholder pour plus tard)
-                Section("Statistiques") {
+                // Section Informations
+                Section("Informations") {
+                    HStack {
+                        Label("Prénom", systemImage: "person.fill")
+                            .foregroundStyle(Color.bubbleTextSecondary)
+                        Spacer()
+                        Text(viewModel.user?.firstName ?? "-")
+                            .foregroundStyle(Color.bubbleTextPrimary)
+                    }
+
+                    HStack {
+                        Label("Nom", systemImage: "person.fill")
+                            .foregroundStyle(Color.bubbleTextSecondary)
+                        Spacer()
+                        Text(viewModel.user?.lastName ?? "-")
+                            .foregroundStyle(Color.bubbleTextPrimary)
+                    }
+
                     HStack {
                         Label("Email", systemImage: "envelope.fill")
                             .foregroundStyle(Color.bubbleTextSecondary)
@@ -83,11 +99,13 @@ struct ProfileView: View {
     }
 
     private var avatarInitial: String {
-        guard let email = viewModel.user?.email,
-              let firstChar = email.first else {
+        guard let firstName = viewModel.user?.firstName,
+              let lastName = viewModel.user?.lastName,
+              let firstInitial = firstName.first,
+              let lastInitial = lastName.first else {
             return "?"
         }
-        return String(firstChar).uppercased()
+        return "\(String(firstInitial).uppercased())\(String(lastInitial).uppercased())"
     }
 }
 
