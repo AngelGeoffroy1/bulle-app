@@ -27,15 +27,17 @@ class RealtimeService {
             table: "photos",
             filter: "bubble_id=eq.\(bubbleId.uuidString)"
         ) { action in
-            do {
-                let jsonData = try JSONSerialization.data(withJSONObject: action.record)
-                nonisolated(unsafe) let decoder = JSONDecoder()
-                decoder.keyDecodingStrategy = .convertFromSnakeCase
-                decoder.dateDecodingStrategy = .iso8601
-                let photo = try decoder.decode(Photo.self, from: jsonData)
-                onInsert(photo)
-            } catch {
-                print("Error decoding photo: \(error)")
+            Task { @MainActor in
+                do {
+                    let jsonData = try JSONSerialization.data(withJSONObject: action.record)
+                    let decoder = JSONDecoder()
+                    decoder.keyDecodingStrategy = .convertFromSnakeCase
+                    decoder.dateDecodingStrategy = .iso8601
+                    let photo = try decoder.decode(Photo.self, from: jsonData)
+                    onInsert(photo)
+                } catch {
+                    print("Error decoding photo: \(error)")
+                }
             }
         }
 
@@ -68,15 +70,17 @@ class RealtimeService {
             table: "comments",
             filter: "photo_id=eq.\(photoId.uuidString)"
         ) { action in
-            do {
-                let jsonData = try JSONSerialization.data(withJSONObject: action.record)
-                nonisolated(unsafe) let decoder = JSONDecoder()
-                decoder.keyDecodingStrategy = .convertFromSnakeCase
-                decoder.dateDecodingStrategy = .iso8601
-                let comment = try decoder.decode(Comment.self, from: jsonData)
-                onInsert(comment)
-            } catch {
-                print("Error decoding comment: \(error)")
+            Task { @MainActor in
+                do {
+                    let jsonData = try JSONSerialization.data(withJSONObject: action.record)
+                    let decoder = JSONDecoder()
+                    decoder.keyDecodingStrategy = .convertFromSnakeCase
+                    decoder.dateDecodingStrategy = .iso8601
+                    let comment = try decoder.decode(Comment.self, from: jsonData)
+                    onInsert(comment)
+                } catch {
+                    print("Error decoding comment: \(error)")
+                }
             }
         }
 
@@ -111,15 +115,17 @@ class RealtimeService {
             table: "reactions",
             filter: "photo_id=eq.\(photoId.uuidString)"
         ) { action in
-            do {
-                let jsonData = try JSONSerialization.data(withJSONObject: action.record)
-                nonisolated(unsafe) let decoder = JSONDecoder()
-                decoder.keyDecodingStrategy = .convertFromSnakeCase
-                decoder.dateDecodingStrategy = .iso8601
-                let reaction = try decoder.decode(Reaction.self, from: jsonData)
-                onInsert(reaction)
-            } catch {
-                print("Error decoding reaction: \(error)")
+            Task { @MainActor in
+                do {
+                    let jsonData = try JSONSerialization.data(withJSONObject: action.record)
+                    let decoder = JSONDecoder()
+                    decoder.keyDecodingStrategy = .convertFromSnakeCase
+                    decoder.dateDecodingStrategy = .iso8601
+                    let reaction = try decoder.decode(Reaction.self, from: jsonData)
+                    onInsert(reaction)
+                } catch {
+                    print("Error decoding reaction: \(error)")
+                }
             }
         }
 
@@ -130,15 +136,17 @@ class RealtimeService {
             table: "reactions",
             filter: "photo_id=eq.\(photoId.uuidString)"
         ) { action in
-            do {
-                let jsonData = try JSONSerialization.data(withJSONObject: action.oldRecord)
-                nonisolated(unsafe) let decoder = JSONDecoder()
-                decoder.keyDecodingStrategy = .convertFromSnakeCase
-                decoder.dateDecodingStrategy = .iso8601
-                let reaction = try decoder.decode(Reaction.self, from: jsonData)
-                onDelete(reaction.id)
-            } catch {
-                print("Error decoding deleted reaction: \(error)")
+            Task { @MainActor in
+                do {
+                    let jsonData = try JSONSerialization.data(withJSONObject: action.oldRecord)
+                    let decoder = JSONDecoder()
+                    decoder.keyDecodingStrategy = .convertFromSnakeCase
+                    decoder.dateDecodingStrategy = .iso8601
+                    let reaction = try decoder.decode(Reaction.self, from: jsonData)
+                    onDelete(reaction.id)
+                } catch {
+                    print("Error decoding deleted reaction: \(error)")
+                }
             }
         }
 

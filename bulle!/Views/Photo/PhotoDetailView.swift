@@ -1,16 +1,26 @@
 import SwiftUI
 
 struct PhotoDetailView: View {
-    let photo: Photo
-    @State private var viewModel: PhotoDetailViewModel
-    @State private var image: UIImage?
+    let photos: [Photo]
+    @State private var currentIndex: Int
+    @State private var loadedImages: [UUID: UIImage] = [:]
     @State private var scale: CGFloat = 1.0
     @State private var lastScale: CGFloat = 1.0
-    @State private var showComments = false
-
+    @State private var showReactions = false
+    
+    private var currentPhoto: Photo {
+        photos[currentIndex]
+    }
+    
+    init(photos: [Photo], initialIndex: Int) {
+        self.photos = photos
+        _currentIndex = State(initialValue: initialIndex)
+    }
+    
+    // Convenience init for single photo (backward compatibility)
     init(photo: Photo) {
-        self.photo = photo
-        _viewModel = State(initialValue: PhotoDetailViewModel(photo: photo))
+        self.photos = [photo]
+        _currentIndex = State(initialValue: 0)
     }
 
     var body: some View {
@@ -19,130 +29,146 @@ struct PhotoDetailView: View {
                 .ignoresSafeArea()
 
             VStack(spacing: 0) {
-                // Image principale
-                if let image = image {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFit()
-                        .scaleEffect(scale)
-                        .gesture(
-                            MagnificationGesture()
-                                .onChanged { value in
-                                    scale = lastScale * value
-                                }
-                                .onEnded { _ in
-                                    lastScale = scale
-                                    // Reset si trop petit
-                                    if scale < 1 {
-                                        withAnimation(.spring(response: 0.3)) {
-                                            scale = 1
-                                            lastScale = 1
-                                        }
-                                    }
-                                    // Limiter le zoom
-                                    if scale > 5 {
-                                        withAnimation(.spring(response: 0.3)) {
-                                            scale = 5
-                                            lastScale = 5
-                                        }
-                                    }
-                                }
+                // TabView pour le swipe horizontal
+                TabView(selection: $currentIndex) {
+                    ForEach(Array(photos.enumerated()), id: \.element.id) { index, photo in
+                        PhotoPageView(
+                            photo: photo,
+                            loadedImage: loadedImages[photo.id],
+                            scale: index == currentIndex ? $scale : .constant(1.0),
+                            lastScale: index == currentIndex ? $lastScale : .constant(1.0)
                         )
-                        .gesture(
-                            TapGesture(count: 2)
-                                .onEnded {
-                                    withAnimation(.spring(response: 0.3)) {
-                                        if scale > 1 {
-                                            scale = 1
-                                            lastScale = 1
-                                        } else {
-                                            scale = 2
-                                            lastScale = 2
-                                        }
-                                    }
-                                }
-                        )
-                } else {
-                    ProgressView()
-                        .tint(.white)
-                }
-
-                // Barre de réactions et commentaires
-                HStack(spacing: 24) {
-                    // Réactions
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 12) {
-                            ForEach(ReactionEmoji.allCases, id: \.self) { reactionEmoji in
-                                ReactionButton(
-                                    emoji: reactionEmoji.emoji,
-                                    count: viewModel.groupedReactions[reactionEmoji.emoji] ?? 0,
-                                    isSelected: viewModel.hasUserReacted(emoji: reactionEmoji.emoji)
-                                ) {
-                                    Task {
-                                        await viewModel.toggleReaction(
-                                            emoji: reactionEmoji.emoji,
-                                            reactorName: UserDefaults.standard.string(forKey: "com.bulle.userName")
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        .padding(.horizontal)
+                        .tag(index)
                     }
-
-                    // Bouton commentaires
-                    Button {
-                        showComments = true
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: "bubble.left")
-                            if !viewModel.comments.isEmpty {
-                                Text("\(viewModel.comments.count)")
-                                    .font(.bubbleFootnote)
-                            }
-                        }
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(Color.white.opacity(0.2))
-                        .clipShape(Capsule())
-                    }
-                    .padding(.trailing)
                 }
-                .padding(.vertical, 12)
-                .background(Color.black.opacity(0.8))
+                .tabViewStyle(PageTabViewStyle(indexDisplayMode: .automatic))
+                .indexViewStyle(PageIndexViewStyle(backgroundDisplayMode: .automatic))
+                
+                Spacer()
+                    .frame(height: 40)
+                
+                // Bouton "Afficher les réactions" centré en bas
+                Button {
+                    showReactions = true
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "face.smiling")
+                            .font(.subheadline)
+                        Text("Afficher les réactions")
+                            .font(.bubbleFootnote)
+                    }
+                    .foregroundStyle(.white.opacity(0.7))
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(
+                        Capsule()
+                            .fill(Color.white.opacity(0.1))
+                    )
+                }
+                .padding(.bottom, 32)
             }
         }
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
-        .sheet(isPresented: $showComments) {
-            ReactionPickerView(photo: photo) {
-                Task {
-                    await viewModel.loadCommentsAndReactions()
-                }
+        .sheet(isPresented: $showReactions) {
+            ReactionPickerView(photo: currentPhoto) {
+                // Callback on reaction added
             }
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
         }
         .task {
-            await loadFullImage()
+            await loadAllImages()
         }
-        .onDisappear {
-            viewModel.cleanup()
+        .onChange(of: currentIndex) { _, _ in
+            // Reset zoom when changing photos
+            withAnimation(.spring(response: 0.3)) {
+                scale = 1.0
+                lastScale = 1.0
+            }
         }
     }
 
-    private func loadFullImage() async {
-        if let url = await PhotoService.shared.getPhotoURL(storagePath: photo.storagePath) {
-            do {
-                let (data, _) = try await URLSession.shared.data(from: url)
-                if let loadedImage = UIImage(data: data) {
-                    await MainActor.run {
-                        self.image = loadedImage
+    private func loadAllImages() async {
+        for photo in photos {
+            if let url = await PhotoService.shared.getPhotoURL(storagePath: photo.storagePath) {
+                do {
+                    let (data, _) = try await URLSession.shared.data(from: url)
+                    if let loadedImage = UIImage(data: data) {
+                        await MainActor.run {
+                            loadedImages[photo.id] = loadedImage
+                        }
                     }
+                } catch {
+                    print("Error loading image: \(error)")
                 }
-            } catch {
-                print("Error loading full image: \(error)")
+            }
+        }
+    }
+}
+
+// Vue individuelle pour chaque photo dans le TabView
+struct PhotoPageView: View {
+    let photo: Photo
+    let loadedImage: UIImage?
+    @Binding var scale: CGFloat
+    @Binding var lastScale: CGFloat
+    
+    var body: some View {
+        Group {
+            if let image = loadedImage {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                    .scaleEffect(scale)
+                    .gesture(
+                        MagnificationGesture()
+                            .onChanged { value in
+                                scale = lastScale * value
+                            }
+                            .onEnded { _ in
+                                lastScale = scale
+                                // Reset si trop petit
+                                if scale < 1 {
+                                    withAnimation(.spring(response: 0.3)) {
+                                        scale = 1
+                                        lastScale = 1
+                                    }
+                                }
+                                // Limiter le zoom
+                                if scale > 5 {
+                                    withAnimation(.spring(response: 0.3)) {
+                                        scale = 5
+                                        lastScale = 5
+                                    }
+                                }
+                            }
+                    )
+                    .gesture(
+                        TapGesture(count: 2)
+                            .onEnded {
+                                withAnimation(.spring(response: 0.3)) {
+                                    if scale > 1 {
+                                        scale = 1
+                                        lastScale = 1
+                                    } else {
+                                        scale = 2
+                                        lastScale = 2
+                                    }
+                                }
+                            }
+                    )
+                    .padding(.horizontal, 8)
+            } else {
+                RoundedRectangle(cornerRadius: 16)
+                    .fill(Color.white.opacity(0.1))
+                    .aspectRatio(3/4, contentMode: .fit)
+                    .overlay {
+                        ProgressView()
+                            .tint(.white)
+                    }
+                    .padding(.horizontal, 8)
             }
         }
     }

@@ -18,8 +18,8 @@ enum Constants {
 
     // Pagination
     enum Pagination {
-        static let photosPerPage = 20
-        static let commentsPerPage = 50
+        nonisolated(unsafe) static let photosPerPage = 20
+        nonisolated(unsafe) static let commentsPerPage = 50
     }
 
     // Deep Links

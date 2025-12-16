@@ -224,7 +224,11 @@ struct BubbleDetailView: View {
             }
         }
         .navigationDestination(for: Photo.self) { photo in
-            PhotoDetailView(photo: photo)
+            if let index = viewModel.photos.firstIndex(where: { $0.id == photo.id }) {
+                PhotoDetailView(photos: viewModel.photos, initialIndex: index)
+            } else {
+                PhotoDetailView(photo: photo)
+            }
         }
         .sheet(isPresented: $showPhotoUpload) {
             PhotoUploadView(bubbleId: bubbleId)
