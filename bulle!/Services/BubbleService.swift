@@ -2,52 +2,100 @@ import Foundation
 import UIKit
 import Supabase
 
+// MARK: - Error Types
+
+/// Errors that can occur during bubble operations.
+enum BubbleServiceError: LocalizedError {
+    case notAuthenticated
+    case bubbleNotFound
+    case imageCompressionFailed
+    case unknown(String)
+    
+    var errorDescription: String? {
+        switch self {
+        case .notAuthenticated:
+            return "Vous devez être connecté"
+        case .bubbleNotFound:
+            return "Bulle introuvable"
+        case .imageCompressionFailed:
+            return "Impossible de compresser l'image de couverture"
+        case .unknown(let message):
+            return message
+        }
+    }
+}
+
+// MARK: - Encodable Types
+
+/// Insert payload for creating a new bubble.
+private struct BubbleInsert: Encodable {
+    let name: String
+    let description: String?
+    let creator_id: UUID
+    let cover_photo_path: String?
+}
+
+/// Update payload for modifying bubble with cover.
+private struct BubbleUpdateWithCover: Encodable {
+    let name: String
+    let description: String?
+    let cover_photo_path: String?
+}
+
+/// Update payload for modifying bubble without cover.
+private struct BubbleUpdateSimple: Encodable {
+    let name: String
+    let description: String?
+}
+
+/// Update payload for soft delete.
+private struct BubbleSoftDelete: Encodable {
+    let is_deleted: Bool
+}
+
+/// Insert payload for bubble membership.
+private struct MemberInsert: Encodable {
+    let bubble_id: UUID
+    let user_id: UUID
+}
+
+// MARK: - BubbleService
+
+/// Service responsible for bubble CRUD operations and membership management.
 class BubbleService {
+    
+    // MARK: - Singleton
+    
     static let shared = BubbleService()
 
+    // MARK: - Properties
+    
     private let supabase = SupabaseManager.shared.client
     private let storageService = StorageService.shared
 
+    // MARK: - Initialization
+    
     private init() {}
 
-    // MARK: - Create Bubble
+    // MARK: - Create
+    
+    /// Creates a new bubble with optional cover image.
+    /// - Parameters:
+    ///   - name: Name of the bubble
+    ///   - description: Optional description
+    ///   - coverImage: Optional cover image
+    /// - Returns: The created Bubble
+    /// - Throws: `BubbleServiceError` if creation fails
     func createBubble(name: String, description: String?, coverImage: UIImage? = nil) async throws -> Bubble {
         guard let creatorId = await AuthService.shared.currentUserID else {
             print("❌ Pas d'utilisateur connecté")
-            throw NSError(domain: "BubbleService", code: 1, userInfo: [
-                NSLocalizedDescriptionKey: "Vous devez être connecté pour créer une bulle"
-            ])
+            throw BubbleServiceError.notAuthenticated
         }
 
         print("✅ Utilisateur connecté: \(creatorId)")
 
-        // Upload de la photo de couverture si présente
-        var coverPhotoPath: String? = nil
-        if let coverImage = coverImage {
-            print("📸 Upload de la photo de couverture...")
-            let coverID = UUID()
-            let path = "covers/\(coverID.uuidString).jpg"
-
-            guard let imageData = storageService.compressImage(coverImage, maxSizeMB: 5.0) else {
-                throw NSError(domain: "BubbleService", code: 4, userInfo: [
-                    NSLocalizedDescriptionKey: "Impossible de compresser l'image de couverture"
-                ])
-            }
-
-            coverPhotoPath = try await storageService.uploadImage(
-                imageData,
-                bucket: Constants.Storage.coversBucket,
-                path: path
-            )
-            print("✅ Photo de couverture uploadée: \(coverPhotoPath!)")
-        }
-
-        struct BubbleInsert: Encodable {
-            let name: String
-            let description: String?
-            let creator_id: UUID
-            let cover_photo_path: String?
-        }
+        // Upload cover image if present
+        let coverPhotoPath = try await uploadCoverImageIfNeeded(coverImage)
 
         let insert = BubbleInsert(
             name: name,
@@ -75,12 +123,14 @@ class BubbleService {
         }
     }
 
-    // MARK: - Fetch User Bubbles
+    // MARK: - Read
+    
+    /// Fetches all bubbles created by the current user.
+    /// - Returns: Array of bubbles owned by the user
+    /// - Throws: `BubbleServiceError` if not authenticated
     func fetchUserBubbles() async throws -> [Bubble] {
         guard let userId = await AuthService.shared.currentUserID else {
-            throw NSError(domain: "BubbleService", code: 2, userInfo: [
-                NSLocalizedDescriptionKey: "Vous devez être connecté"
-            ])
+            throw BubbleServiceError.notAuthenticated
         }
 
         let bubbles: [Bubble] = try await supabase
@@ -95,7 +145,9 @@ class BubbleService {
         return bubbles
     }
 
-    // MARK: - Fetch Bubble by ID
+    /// Fetches a bubble by its ID.
+    /// - Parameter id: The bubble's UUID
+    /// - Returns: The bubble, or nil if not found
     func fetchBubble(byId id: UUID) async throws -> Bubble? {
         let bubble: Bubble = try await supabase
             .from("bubbles")
@@ -109,7 +161,9 @@ class BubbleService {
         return bubble
     }
 
-    // MARK: - Fetch Bubble by Share Token
+    /// Fetches a bubble by its share token.
+    /// - Parameter token: The bubble's share token
+    /// - Returns: The bubble, or nil if not found
     func fetchBubble(byShareToken token: String) async throws -> Bubble? {
         let bubble: Bubble = try await supabase
             .from("bubbles")
@@ -123,63 +177,50 @@ class BubbleService {
         return bubble
     }
 
-    // MARK: - Update Bubble
+    /// Gets the photo count for a bubble.
+    /// - Parameter bubbleId: The bubble's UUID
+    /// - Returns: Number of photos in the bubble
+    func getBubblePhotoCount(bubbleId: UUID) async throws -> Int {
+        let photos: [Photo] = try await supabase
+            .from("photos")
+            .select()
+            .eq("bubble_id", value: bubbleId.uuidString)
+            .execute()
+            .value
+
+        return photos.count
+    }
+
+    // MARK: - Update
+    
+    /// Updates a bubble's details.
+    /// - Parameters:
+    ///   - id: The bubble's UUID
+    ///   - name: New name
+    ///   - description: New description
+    ///   - coverImage: New cover image (optional)
+    ///   - updateCover: Whether to update the cover image
+    /// - Returns: The updated Bubble
+    /// - Throws: `BubbleServiceError` if update fails
     func updateBubble(id: UUID, name: String, description: String?, coverImage: UIImage? = nil, updateCover: Bool = false) async throws -> Bubble {
         guard let userId = await AuthService.shared.currentUserID else {
-            throw NSError(domain: "BubbleService", code: 5, userInfo: [
-                NSLocalizedDescriptionKey: "Vous devez être connecté"
-            ])
+            throw BubbleServiceError.notAuthenticated
         }
 
         print("✅ Modification de la bulle: \(id)")
 
-        // Upload de la nouvelle photo de couverture si changée
-        var coverPhotoPath: String? = nil
-        if updateCover {
-            if let coverImage = coverImage {
-                print("📸 Upload de la nouvelle photo de couverture...")
-                let coverID = UUID()
-                let path = "covers/\(coverID.uuidString).jpg"
-
-                guard let imageData = storageService.compressImage(coverImage, maxSizeMB: 5.0) else {
-                    throw NSError(domain: "BubbleService", code: 6, userInfo: [
-                        NSLocalizedDescriptionKey: "Impossible de compresser l'image de couverture"
-                    ])
-                }
-
-                coverPhotoPath = try await storageService.uploadImage(
-                    imageData,
-                    bucket: Constants.Storage.coversBucket,
-                    path: path
-                )
-                print("✅ Nouvelle photo de couverture uploadée: \(coverPhotoPath!)")
-            } else {
-                // L'utilisateur a supprimé la photo de couverture
-                coverPhotoPath = nil
-                print("🗑️ Photo de couverture supprimée")
-            }
-        }
-
-        print("📤 Envoi de la modification...")
-
         do {
             let bubble: Bubble
-
-            // Utiliser différentes structures selon si on met à jour la cover ou non
+            
             if updateCover {
-                struct BubbleUpdateWithCover: Encodable {
-                    let name: String
-                    let description: String?
-                    let cover_photo_path: String?
-                }
-
+                let coverPhotoPath = try await uploadCoverImageIfNeeded(coverImage)
+                print("🔍 Mise à jour avec modification de la cover")
+                
                 let update = BubbleUpdateWithCover(
                     name: name,
                     description: description,
                     cover_photo_path: coverPhotoPath
                 )
-
-                print("🔍 Mise à jour avec modification de la cover")
 
                 bubble = try await supabase
                     .from("bubbles")
@@ -191,17 +232,9 @@ class BubbleService {
                     .execute()
                     .value
             } else {
-                struct BubbleUpdateWithoutCover: Encodable {
-                    let name: String
-                    let description: String?
-                }
-
-                let update = BubbleUpdateWithoutCover(
-                    name: name,
-                    description: description
-                )
-
                 print("🔍 Mise à jour sans modification de la cover")
+                
+                let update = BubbleUpdateSimple(name: name, description: description)
 
                 bubble = try await supabase
                     .from("bubbles")
@@ -222,46 +255,29 @@ class BubbleService {
         }
     }
 
-    // MARK: - Delete Bubble
+    // MARK: - Delete
+    
+    /// Soft deletes a bubble (marks as deleted without removing data).
+    /// - Parameter id: The bubble's UUID to delete
+    /// - Throws: Error if deletion fails
     func deleteBubble(id: UUID) async throws {
         guard let userId = await AuthService.shared.currentUserID else {
-            throw NSError(domain: "BubbleService", code: 3, userInfo: [
-                NSLocalizedDescriptionKey: "Vous devez être connecté"
-            ])
-        }
-
-        // Soft delete
-        struct BubbleUpdate: Encodable {
-            let is_deleted: Bool
+            throw BubbleServiceError.notAuthenticated
         }
 
         try await supabase
             .from("bubbles")
-            .update(BubbleUpdate(is_deleted: true))
+            .update(BubbleSoftDelete(is_deleted: true))
             .eq("id", value: id.uuidString)
             .eq("creator_id", value: userId.uuidString)
             .execute()
     }
 
-    // MARK: - Get Bubble Photo Count
-    func getBubblePhotoCount(bubbleId: UUID) async throws -> Int {
-        struct CountResult: Decodable {
-            let count: Int
-        }
-
-        // Note: Supabase Swift ne supporte pas encore .count() directement
-        // On va utiliser select avec count
-        let photos: [Photo] = try await supabase
-            .from("photos")
-            .select()
-            .eq("bubble_id", value: bubbleId.uuidString)
-            .execute()
-            .value
-
-        return photos.count
-    }
-
-    // MARK: - Check if User is Creator
+    // MARK: - Ownership
+    
+    /// Checks if the current user is the creator of a bubble.
+    /// - Parameter bubble: The bubble to check
+    /// - Returns: True if the current user created this bubble
     func isCreator(of bubble: Bubble) async -> Bool {
         guard let userId = await AuthService.shared.currentUserID else {
             return false
@@ -269,17 +285,17 @@ class BubbleService {
         return bubble.creatorId == userId
     }
 
-    // MARK: - Shared Bubbles (Membership)
-
-    /// Fetch bubbles where the user is a member (not the creator)
+    // MARK: - Membership
+    
+    /// Fetches bubbles where the user is a member (not the creator).
+    /// - Returns: Array of shared bubbles
+    /// - Throws: `BubbleServiceError` if not authenticated
     func fetchSharedBubbles() async throws -> [Bubble] {
         guard let userId = await AuthService.shared.currentUserID else {
-            throw NSError(domain: "BubbleService", code: 7, userInfo: [
-                NSLocalizedDescriptionKey: "Vous devez être connecté"
-            ])
+            throw BubbleServiceError.notAuthenticated
         }
 
-        // First get the bubble IDs the user is a member of
+        // Get the bubble IDs the user is a member of
         let memberships: [BubbleMember] = try await supabase
             .from("bubble_members")
             .select()
@@ -291,7 +307,7 @@ class BubbleService {
             return []
         }
 
-        // Then fetch those bubbles
+        // Fetch those bubbles
         let bubbleIds = memberships.map { $0.bubbleId.uuidString }
         let bubbles: [Bubble] = try await supabase
             .from("bubbles")
@@ -305,17 +321,12 @@ class BubbleService {
         return bubbles
     }
 
-    /// Join a bubble as a member
+    /// Joins a bubble as a member.
+    /// - Parameter bubbleId: The bubble's UUID to join
+    /// - Throws: Error if joining fails
     func joinBubble(bubbleId: UUID) async throws {
         guard let userId = await AuthService.shared.currentUserID else {
-            throw NSError(domain: "BubbleService", code: 8, userInfo: [
-                NSLocalizedDescriptionKey: "Vous devez être connecté"
-            ])
-        }
-
-        struct MemberInsert: Encodable {
-            let bubble_id: UUID
-            let user_id: UUID
+            throw BubbleServiceError.notAuthenticated
         }
 
         let insert = MemberInsert(bubble_id: bubbleId, user_id: userId)
@@ -328,12 +339,12 @@ class BubbleService {
         print("✅ Rejoint la bulle: \(bubbleId)")
     }
 
-    /// Leave a bubble (remove membership)
+    /// Leaves a bubble (removes membership).
+    /// - Parameter bubbleId: The bubble's UUID to leave
+    /// - Throws: Error if leaving fails
     func leaveBubble(bubbleId: UUID) async throws {
         guard let userId = await AuthService.shared.currentUserID else {
-            throw NSError(domain: "BubbleService", code: 9, userInfo: [
-                NSLocalizedDescriptionKey: "Vous devez être connecté"
-            ])
+            throw BubbleServiceError.notAuthenticated
         }
 
         try await supabase
@@ -346,7 +357,9 @@ class BubbleService {
         print("✅ Quitté la bulle: \(bubbleId)")
     }
 
-    /// Check if user is a member of a bubble
+    /// Checks if the current user is a member of a bubble.
+    /// - Parameter bubble: The bubble to check
+    /// - Returns: True if the user is a member
     func isMember(of bubble: Bubble) async -> Bool {
         guard let userId = await AuthService.shared.currentUserID else {
             return false
@@ -366,4 +379,34 @@ class BubbleService {
             return false
         }
     }
+    
+    // MARK: - Private Helpers
+    
+    /// Uploads a cover image if provided and returns the storage path.
+    /// - Parameter coverImage: Optional image to upload
+    /// - Returns: The storage path, or nil if no image
+    /// - Throws: `BubbleServiceError.imageCompressionFailed` if compression fails
+    private func uploadCoverImageIfNeeded(_ coverImage: UIImage?) async throws -> String? {
+        guard let coverImage = coverImage else {
+            return nil
+        }
+        
+        print("📸 Upload de la photo de couverture...")
+        let coverID = UUID()
+        let path = "covers/\(coverID.uuidString).jpg"
+
+        guard let imageData = storageService.compressImage(coverImage, maxSizeMB: 5.0) else {
+            throw BubbleServiceError.imageCompressionFailed
+        }
+
+        let uploadedPath = try await storageService.uploadImage(
+            imageData,
+            bucket: Constants.Storage.coversBucket,
+            path: path
+        )
+        print("✅ Photo de couverture uploadée: \(uploadedPath)")
+        
+        return uploadedPath
+    }
 }
+

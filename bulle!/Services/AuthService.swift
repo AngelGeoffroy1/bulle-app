@@ -1,11 +1,19 @@
 import Foundation
 import Supabase
 
+// MARK: - Error Types
+
+/// Errors that can occur during authentication operations.
 enum AuthError: LocalizedError {
+    /// The email or password provided is incorrect.
     case invalidCredentials
+    /// The email address is already registered.
     case emailAlreadyInUse
+    /// The password does not meet minimum requirements.
     case weakPassword
+    /// A network error occurred.
     case networkError
+    /// An unknown error with an associated message.
     case unknown(String)
 
     var errorDescription: String? {
@@ -24,38 +32,52 @@ enum AuthError: LocalizedError {
     }
 }
 
-class AuthService {
+// MARK: - Protocol
+
+/// Protocol defining authentication service capabilities.
+protocol AuthServiceProtocol {
+    func signUp(firstName: String, lastName: String, email: String, password: String) async throws -> User
+    func signIn(email: String, password: String) async throws -> User
+    func signOut() async throws
+    func getCurrentUser() async throws -> User?
+    var currentUserID: UUID? { get async }
+}
+
+// MARK: - AuthService
+
+/// Service responsible for user authentication operations using Supabase Auth.
+/// Handles sign up, sign in, sign out, and session management.
+class AuthService: AuthServiceProtocol {
+    
+    // MARK: - Singleton
+    
     static let shared = AuthService()
 
+    // MARK: - Properties
+    
     private let supabase = SupabaseManager.shared.client
 
+    // MARK: - Initialization
+    
     private init() {}
 
     // MARK: - Sign Up
+    
+    /// Creates a new user account with the provided credentials.
+    /// - Parameters:
+    ///   - firstName: User's first name
+    ///   - lastName: User's last name
+    ///   - email: User's email address
+    ///   - password: User's password (minimum 6 characters)
+    /// - Returns: The newly created User object
+    /// - Throws: `AuthError` if registration fails
     func signUp(firstName: String, lastName: String, email: String, password: String) async throws -> User {
         do {
+            // Verify email is not already in use
+            try await verifyEmailAvailable(email)
 
-            // Vérification préventive de l'email
-            do {
-                let existingUsers: [User] = try await supabase
-                    .from("users")
-                    .select()
-                    .eq("email", value: email)
-                    .execute()
-                    .value
-
-                if !existingUsers.isEmpty {
-                    throw AuthError.emailAlreadyInUse
-                }
-            } catch let error as AuthError {
-                throw error
-            } catch {
-                // Si erreur (ex: RLS, réseau), on continue vers auth.signUp qui fera sa propre vérification
-                print("Email check warning: \(error)")
-            }
-
-            // Créer le compte dans Supabase Auth
-            // Le trigger PostgreSQL créera automatiquement l'entrée dans la table users
+            // Create account in Supabase Auth
+            // PostgreSQL trigger will automatically create entry in users table
             let response = try await supabase.auth.signUp(
                 email: email,
                 password: password
@@ -63,10 +85,10 @@ class AuthService {
 
             let userId = response.user.id
 
-            // Attendre un petit peu pour que le trigger s'exécute
-            try await Task.sleep(nanoseconds: 500_000_000) // 0.5 secondes
+            // Wait for trigger to execute
+            try await Task.sleep(nanoseconds: 500_000_000) // 0.5 seconds
 
-            // Mettre à jour l'utilisateur avec firstName et lastName
+            // Update user with firstName and lastName
             try await supabase
                 .from("users")
                 .update([
@@ -76,30 +98,24 @@ class AuthService {
                 .eq("id", value: userId.uuidString)
                 .execute()
 
-            // Récupérer l'utilisateur depuis la base de données
-            let user: User = try await supabase
-                .from("users")
-                .select()
-                .eq("id", value: userId.uuidString)
-                .single()
-                .execute()
-                .value
-
-            return user
+            // Fetch and return the user from database
+            return try await fetchUser(byId: userId)
 
         } catch let error as AuthError {
             throw error
         } catch {
-            if error.localizedDescription.contains("already registered") ||
-               error.localizedDescription.contains("User already registered") {
-                throw AuthError.emailAlreadyInUse
-            }
-            print("SignUp error: \(error)")
-            throw AuthError.unknown(error.localizedDescription)
+            throw mapToAuthError(error)
         }
     }
 
     // MARK: - Sign In
+    
+    /// Authenticates a user with email and password.
+    /// - Parameters:
+    ///   - email: User's email address
+    ///   - password: User's password
+    /// - Returns: The authenticated User object
+    /// - Throws: `AuthError` if authentication fails
     func signIn(email: String, password: String) async throws -> User {
         do {
             let response = try await supabase.auth.signIn(
@@ -107,16 +123,7 @@ class AuthService {
                 password: password
             )
 
-            // Récupérer l'utilisateur depuis la base de données
-            let user: User = try await supabase
-                .from("users")
-                .select()
-                .eq("id", value: response.user.id.uuidString)
-                .single()
-                .execute()
-                .value
-
-            return user
+            return try await fetchUser(byId: response.user.id)
 
         } catch {
             if error.localizedDescription.contains("Invalid login credentials") {
@@ -127,32 +134,32 @@ class AuthService {
     }
 
     // MARK: - Sign Out
+    
+    /// Signs out the current user.
+    /// - Throws: Error if sign out fails
     func signOut() async throws {
         try await supabase.auth.signOut()
     }
 
     // MARK: - Current User
+    
+    /// Retrieves the currently authenticated user.
+    /// - Returns: The current User, or nil if not authenticated
+    /// - Throws: Error if fetching user fails
     func getCurrentUser() async throws -> User? {
         let session = try await supabase.auth.session
-
-        let user: User = try await supabase
-            .from("users")
-            .select()
-            .eq("id", value: session.user.id.uuidString)
-            .single()
-            .execute()
-            .value
-
-        return user
+        return try await fetchUser(byId: session.user.id)
     }
 
     // MARK: - Auth State Observer
+    
+    /// Observes authentication state changes.
+    /// - Parameter onChange: Callback triggered when auth state changes
     func observeAuthState(onChange: @escaping (User?) -> Void) {
         Task {
             for await (event, _) in supabase.auth.authStateChanges {
                 switch event {
                 case .signedIn:
-                    // Récupérer l'utilisateur
                     if let user = try? await getCurrentUser() {
                         onChange(user)
                     }
@@ -165,17 +172,64 @@ class AuthService {
         }
     }
 
-    // MARK: - Current Session
+    // MARK: - Session Properties
+    
+    /// The current authentication session, if available.
     var currentSession: Session? {
         get async {
             try? await supabase.auth.session
         }
     }
 
-    // MARK: - User ID
+    /// The current user's ID, if authenticated.
     var currentUserID: UUID? {
         get async {
             try? await supabase.auth.session.user.id
         }
     }
+    
+    // MARK: - Private Helpers
+    
+    /// Fetches a user from the database by ID.
+    private func fetchUser(byId userId: UUID) async throws -> User {
+        try await supabase
+            .from("users")
+            .select()
+            .eq("id", value: userId.uuidString)
+            .single()
+            .execute()
+            .value
+    }
+    
+    /// Verifies that an email is not already in use.
+    private func verifyEmailAvailable(_ email: String) async throws {
+        do {
+            let existingUsers: [User] = try await supabase
+                .from("users")
+                .select()
+                .eq("email", value: email)
+                .execute()
+                .value
+
+            if !existingUsers.isEmpty {
+                throw AuthError.emailAlreadyInUse
+            }
+        } catch let error as AuthError {
+            throw error
+        } catch {
+            // If error (e.g., RLS, network), continue to auth.signUp which will do its own verification
+            print("⚠️ Email check warning: \(error)")
+        }
+    }
+    
+    /// Maps generic errors to AuthError types.
+    private func mapToAuthError(_ error: Error) -> AuthError {
+        let description = error.localizedDescription
+        if description.contains("already registered") || description.contains("User already registered") {
+            return .emailAlreadyInUse
+        }
+        print("❌ SignUp error: \(error)")
+        return .unknown(description)
+    }
 }
+
