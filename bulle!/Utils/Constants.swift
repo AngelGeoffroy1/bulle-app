@@ -8,13 +8,13 @@ enum Constants {
     // MARK: - Supabase Configuration
     
     /// Supabase backend configuration.
-    /// Contains project URL and anonymous API key for client initialization.
+    /// Actual values are stored in Secrets.swift (not committed to git).
     enum Supabase {
         /// Base URL for the Supabase project
-        static let projectURL = "https://rcxitqbouejptnffsebd.supabase.co"
+        static let projectURL = Secrets.supabaseURL
         
         /// Anonymous API key for unauthenticated requests
-        static let anonKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJjeGl0cWJvdWVqcHRuZmZzZWJkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjU1NDMzNTksImV4cCI6MjA4MTExOTM1OX0.1EFYV3bZFMvzBraZT1FfMZeGbL9MAG_RnNR53fc4g0M"
+        static let anonKey = Secrets.supabaseAnonKey
     }
 
     // MARK: - Storage Configuration

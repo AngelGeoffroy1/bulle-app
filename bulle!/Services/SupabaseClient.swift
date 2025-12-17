@@ -7,9 +7,9 @@ class SupabaseManager {
     let client: SupabaseClient
 
     private init() {
-        // Supabase project configuration
-        let supabaseURL = URL(string: "https://rcxitqbouejptnffsebd.supabase.co")!
-        let supabaseKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJjeGl0cWJvdWVqcHRuZmZzZWJkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjU1NDMzNTksImV4cCI6MjA4MTExOTM1OX0.1EFYV3bZFMvzBraZT1FfMZeGbL9MAG_RnNR53fc4g0M"
+        // Supabase project configuration - using Secrets for secure key storage
+        let supabaseURL = URL(string: Secrets.supabaseURL)!
+        let supabaseKey = Secrets.supabaseAnonKey
 
         client = SupabaseClient(
             supabaseURL: supabaseURL,
